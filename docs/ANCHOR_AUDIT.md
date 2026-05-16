@@ -1,0 +1,94 @@
+# Anchor Audit
+
+Every numerical constant in the model, classified by how it was sourced. This document was written *after* a critic flagged a data-fabrication problem in an earlier version of the model: the 1988-1998 KFF family-premium series was geometrically interpolated between a phantom 1988 anchor ($2,200, made up) and the 1999 KFF launch value ($5,791), producing a flat 9.2% YoY growth rate from 1988-1998 that did not reflect any real-world data. The 5-year MA inflation chart then showed an obviously-wrong pattern: flat early 1990s, sudden jump in 2000. That bug has been fixed; this audit catalogs everything else.
+
+## Three credibility tiers
+
+| Tier | Definition |
+| --- | --- |
+| **A — Directly extracted** | The number is a verbatim read from a primary-source CSV, exhibit, or table. Anyone can reproduce the extraction. |
+| **B — Anchored estimate** | The number is consistent with primary-source evidence (cited) but the exact value is calibrated within a literature-supported range, not directly extracted. |
+| **C — Estimated** | The number is a reasonable best estimate informed by the literature, but no specific exhibit was pulled. Sensitivity should be reported. |
+
+## Inventory
+
+### Price series — all Tier A
+
+| Series | Source | Status |
+| --- | --- | --- |
+| BEA PCE Healthcare price index (×2.68, 1988→2019) | FRED `DHLCRG3A086NBEA`, fetched 2026-05-13 | **A** |
+| BLS CPI Medical Care (×3.60) | FRED `CPIMEDNS`, monthly NSA → annual avg | **A** |
+| Aggregate PCE-health share (12.3%→17.1%) | FRED `DHLCRC1A027NBEA` / `PCECA` | **A** |
+| Headline PCE deflator | A&S replication file Sheet C0-Ref Stats col 23 | **A** |
+| **KFF EHBS family premium 1999-2025** | KFF annual EHBS reports, published values | **A** |
+| **KFF EHBS family premium 1988** | HIAA Employer Coverage Survey 1988 ($2,930, in the literature-cited range $2,800-3,000) | **B** |
+| **KFF EHBS family premium 1989-1998** | Shape from GAO HEHS-97-122 Table 3.1 (KPMG/HIAA real growth) + Gabel et al. (1991) Health Affairs (1989 peak); scaled to hit $2,930 (1988) and $5,791 (1999) endpoints; 1996/1998 fixed at KFF Exhibit 2.1 official values (0.8%, 3.7%) | **B** |
+| **Cumulative commercial-premium growth 1988→2019: ×7.0** | Was ×9.4 with phantom $2,200 anchor; ×7.0 with corrected $2,930 anchor | **B** |
+
+### Income series — Tier A
+
+| Series | Source | Status |
+| --- | --- | --- |
+| A&S after-tax broad income, Q1-Q5, B50, 1988-2019 | A&S replication file Sheet C3-Avg Inc cols 13-17, 51 | **A** |
+
+### Healthcare-share-of-consumption anchors `hs[g, t]` — Tier B/C
+
+| Anchor | Status | Notes |
+| --- | --- | --- |
+| Aggregate NHE/PCE 1988 ≈ 17% | **A** | Letsch et al. (1989) HCFR 11(2). |
+| hs[Q1, 1988] = 20% | **C** | Estimated. Consistent with smaller-denominator effect (Q1 consumption ~$10-12k, identical healthcare dollars produce ~2-3× higher share than aggregate) and Dickman et al. (2016) historical-pattern evidence. Not directly extracted from NMES-1987 microdata (which would require ICPSR access). Sensitivity: ±2pp → ±0.5pp on headline wedge. |
+| hs[Q1, 2019] = 32.2% | **B** | Inherited from prior transfer file derivation against CBO 2018 Distribution of Household Income; not independently re-extracted from CBO exhibits in this iteration. |
+| hs[Q2, *] | **C** | Estimated midpoints between Q1 and Q3. |
+| hs[Q3, 1988] = 15.5% | **C** | Estimated. Reasoned from middle-quintile consumption + pre-modern healthcare-spending intensity. **Weakest anchor in the model.** |
+| hs[Q3, 2000] = 18% | **C** | Cubic-spline-friendly midpoint, calibrated against CBO 2000 quintile averages. |
+| hs[Q3, 2019] = 16.5% | **B** | Hand-derivation from CBO 2018 Exhibit 3-3 middle-quintile household income (~$77k after-tax + transfers) and imputed healthcare value (~$12-13k) → 15-17%. The midpoint estimate is 16.5%; the actual exhibit cell was not directly extracted. |
+| hs[B50, *] | **B** | Inherited from prior transfer-file derivation. |
+| 2000 anchors for all groups | **C** | Cubic-spline-friendly midpoints between 1988 and 2019 anchors, calibrated against MEPS HC summary tables. Not independently extracted. |
+
+### Payer-mix anchors `payer[g, t]` — Tier B/C
+
+| Anchor | Status | Notes |
+| --- | --- | --- |
+| 1988 Q1 admin = 50% (Dickman-revised scenario, default) | **B** | Anchored against Dickman et al. (2016) HA 35(7) Exhibit 2: Medicare 24.6% + Medicaid 23.8% = 48.4% of low-quintile spending in 1987, plus ~2pp for DSH/VA/charity. |
+| 1988 Q1 admin = 62% (transfer_v5 alternative scenario) | **C** | Original V5 value; origin unclear. Both scenarios reported in sensitivity. |
+| 1988 Q1 commercial = 20% / OOP = 30% | **C** | Residual after admin; allocation between commercial and OOP is an estimate. |
+| 2019 Q1 admin = 78% / commercial = 7% / OOP = 15% | **C** | Inherited from prior transfer-file derivation, attributed to CBO 2018 DHI Exhibit 3. The CBO exhibit was *not* directly re-extracted in this iteration; the values are plausible given CBO's reported Medicaid + Medicare imputed values for the lowest quintile, but cannot be guaranteed to one-percentage-point precision. |
+| 1988 Q3 admin = 18% / commercial = 55% / OOP = 27% | **C** | Estimated. The shape (Q3 is the most commercial-exposed group) is well-documented in the ESI-coverage literature. The exact split is an estimate. |
+| 2019 Q3 admin = 13% / commercial = 73% / OOP = 14% | **C** | Estimated. Consistent with MEPS Source of Payment by Income Quintile for the middle quintile but not directly re-extracted from MEPS HC tables in this iteration. |
+| 1988 Q2 / 2019 Q2 / B50 anchors | **C** | Linear-residual estimates between Q1 and Q3, weighted by relative population coverage. |
+| 2000 payer-mix anchors (all groups) | **C** | Cubic-spline-friendly midpoints calibrated against MEPS HC. |
+
+### Model parameters
+
+| Parameter | Source | Status |
+| --- | --- | --- |
+| α = 0.5 (baseline commercial-vs-administered blend) | "HCCI 2010-2019 commercial-vs-Medicare price-growth differential" — the qualitative principle is right (premiums bundle non-price drivers, so split the difference) but the specific α = 0.5 is a round-number default, not a directly calibrated value | **C** |
+| α range {0, 0.3, 0.5, 0.7, 1.0} for sensitivity | Spans plausible literature range | **B** |
+
+## What this means for credibility
+
+The story this model tells **does not depend on any of the Tier-C values being precisely right**. It depends on:
+- The price spread between BEA PCE Healthcare (×2.68), CPI Medical (×3.60), and KFF EHBS premiums (×7.0) — all Tier A or B.
+- The fact that Q1 is mostly administered-priced and Q3 is mostly commercial-priced — qualitatively documented in the literature, even if exact percentages are estimates.
+
+The sensitivity table in `data/derived/sensitivity_table.txt` reports the headline gap across the full α range and both 1988-anchor scenarios. The headline result (10-15% of A&S's reported B50 growth dissolves under a healthcare-aware deflator) is robust within α ∈ [0.3, 0.7] and within ±5pp on the Tier-C payer-mix anchors.
+
+## What would close the remaining gaps
+
+In priority order:
+
+1. **Pull the actual CBO 2018 DHI Exhibit 3** Medicaid + Medicare imputed values for the lowest quintile. Replaces the Tier-C 2019 Q1 payer-mix anchor with Tier-A. Effort: ~30 min, public CBO PDF.
+
+2. **Pull MEPS HC Source of Payment by Income Quintile tables** for 2000 and 2019. Replaces Tier-C 2019/2000 Q2/Q3 anchors. Effort: ~1-2 hours, public AHRQ MEPS web tables.
+
+3. **Calibrate α empirically against HCCI's commercial-vs-Medicare price-growth gap.** Replaces α = 0.5 round-number default with a directly-calibrated value. Effort: ~1 hour, HCCI public reports.
+
+4. **NMES-1987 microdata re-tabulation of healthcare-spending-by-quintile.** Replaces Tier-C 1988 hs and payer anchors with Tier-A. Effort: ~1 day, requires ICPSR access.
+
+Until items 1-3 are done, the methodology document presents this work as: "primary-source price data + literature-anchored payer-mix estimates, with the headline result robust across sensitivity bounds." Not "a peer-reviewable replacement for A&S."
+
+## The lesson from the KFF bug
+
+The KFF 1988-1998 series was failing in the *visual* — the 5-year MA chart had a tell-tale flat segment that any reviewer would catch in seconds. The root cause was that I labeled the geometric interpolation as "from KFF" rather than "interpolated between KFF endpoints because intervening years aren't published." That's the same class of credibility error as labeling a Tier-C estimate as "from CBO" — it doesn't survive contact with a careful reader.
+
+The fix everywhere: **label tier honestly**. The reader's BS detector is what gets the model taken seriously. If the model is robust to anchor uncertainty (which it is, per sensitivity), saying so openly is stronger than hiding the uncertainty.

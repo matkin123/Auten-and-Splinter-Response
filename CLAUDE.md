@@ -1,0 +1,84 @@
+# A&S Healthcare Deflator Critique
+
+## What this is
+
+Empirical critique of Auten & Splinter (2024), "Income Inequality in the United States,"
+*Journal of Political Economy* 132(7). Core claim: A&S's single-PCE-deflator choice
+overstates bottom-50% real income growth by ~5–8 pp (1988–2019) when each group is
+re-deflated by a basket weighted by its actual payer mix (Medicaid/Medicare administered
+prices vs. commercial premium growth vs. out-of-pocket).
+
+We accept every nominal income figure A&S report. The critique is about deflator choice
+only.
+
+## Audience
+
+Bethany McLean & Luigi Zingales (Capitalisn't podcast). Must withstand academic scrutiny
+from A&S and PSZ camps.
+
+## Current state (end-v8)
+
+- Tier-A: BEA PCE-Healthcare, BLS CPI Medical, A&S replication file, KFF 1999–2025
+- Tier-B/C work pending (see `NEXT_SESSIONS.md`):
+    - Session A: CMS NHE Table 21 → fix KFF 1989–1998
+    - Session B: CBO 2018 DHI + MEPS HC → fix 2019 + 2000 payer-mix anchors
+    - Session C: rebuild model + charts
+- Methodology: locked. See `docs/decisions/` ADRs 0001–0011.
+- α=0.5 baseline; sensitivity over {0, 0.3, 0.5, 0.7, 1.0}.
+
+## Where things live
+
+| Thing | Location |
+| --- | --- |
+| Methodology decisions | `docs/decisions/` (ADR format, append-only, supersede via new ADR) |
+| Open / resolved critiques | `docs/critiques/` |
+| Data sources, schemas, paths | `docs/DATA_SOURCES.md` |
+| Tier classification of every model constant | `docs/ANCHOR_AUDIT.md` |
+| Chart style spec | `docs/STYLE_GUIDE.md` |
+| Verified-value regression tests | `tests/test_anchors.py` |
+| Build pipeline | `Makefile` (`make data`, `make charts`, `make test`) |
+| Custom slash commands | `.claude/commands/` |
+| Archived V5/V6 transfer files (legacy, do not edit) | `archive/` |
+
+## Conventions
+
+1. **No numerical claim without a citation.** Either cite a primary source (table, exhibit,
+   FRED series) or flag the value as an estimate in `docs/ANCHOR_AUDIT.md`. See ADR-0011.
+2. **Methodology changes require an ADR.** New decision → new ADR. Supersede via
+   Status: Superseded and link from the new one.
+3. **Tests must stay green.** A failing test is updated only with an ADR explaining why the
+   verified value changed.
+4. **One session, one PR.** If a Claude Code session is doing more than one logical change,
+   stop and split it.
+5. **"From KFF" labels are forbidden on derived values.** ADR-0011.
+
+## For a new Claude Code session
+
+1. Read this file.
+2. Read the ADR(s) for the area you're touching (see `docs/decisions/`).
+3. Run `pytest`. If red, stop and ask.
+4. Do the task. Write a new ADR if methodology changes. Update tests only with ADR
+   justification.
+5. Commit. End the session.
+
+## Headline result (end-v8 — refined in Session C after v9 fixes)
+
+| Group | 1988→2019 wedge (pp) | % of A&S B50 growth dissolved |
+| --- | --- | --- |
+| Q1 (mostly Medicaid) | +7.4 | 13% |
+| Q2 (mixed) | +5.0 | 9% |
+| Q3 (mostly ESI) | +3.8 | 7% |
+| B50 (pop-weighted) | +5.3 | 10% |
+
+2000-base view (less interpolation-sensitive):
+- Q1: +3.4pp / 15%; values for Q2, Q3, B50 in `archive/TRANSFER_FILE_V6.md`.
+
+## Open methodological exposure
+
+- **α=0.5 is a round-number default.** Defensible empirically but is the single most
+  attackable parameter to an academic critic. Not blocking v9; flagged for post-Session C
+  attention. See ADR-0003.
+- **2000 anchor is interpolated, not observed.** Session B partially closes this for the
+  payer-mix series. Healthcare-share 2000 anchor remains spline-interpolated.
+- **Dickman 1988 Q1 anchor is Tier-B, not A.** A future session may attempt 1987 NMES
+  microdata (ICPSR 6247, 6868) extraction. Not v9.
