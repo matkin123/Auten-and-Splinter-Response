@@ -28,6 +28,7 @@ PCE_HEALTH_RAW_CSV  = DATA_RAW / "pce_health_raw.csv"
 CPI_MED_RAW_CSV     = DATA_RAW / "cpi_med_raw.csv"
 PCE_NOMINAL_CSV     = DATA_RAW / "pce_nominal_and_share.csv"
 KFF_FAMILY_CSV      = DATA_RAW / "kff_family_premium.csv"
+NHEA_TABLE_21_XLSX  = DATA_RAW / "nhea_table_21.xlsx"
 
 # Intermediate pickles (written by build_data_pkl, read by chart scripts)
 DATA_PKL          = SRC_DIR / "data.pkl"

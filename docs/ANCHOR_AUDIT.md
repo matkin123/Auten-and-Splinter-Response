@@ -21,9 +21,9 @@ Every numerical constant in the model, classified by how it was sourced. This do
 | Aggregate PCE-health share (12.3%→17.1%) | FRED `DHLCRC1A027NBEA` / `PCECA` | **A** |
 | Headline PCE deflator | A&S replication file Sheet C0-Ref Stats col 23 | **A** |
 | **KFF EHBS family premium 1999-2025** | KFF annual EHBS reports, published values | **A** |
-| **KFF EHBS family premium 1988** | HIAA Employer Coverage Survey 1988 ($2,930, in the literature-cited range $2,800-3,000) | **B** |
-| **KFF EHBS family premium 1989-1998** | Shape from GAO HEHS-97-122 Table 3.1 (KPMG/HIAA real growth) + Gabel et al. (1991) Health Affairs (1989 peak); scaled to hit $2,930 (1988) and $5,791 (1999) endpoints; 1996/1998 fixed at KFF Exhibit 2.1 official values (0.8%, 3.7%) | **B** |
-| **Cumulative commercial-premium growth 1988→2019: ×7.0** | Was ×9.4 with phantom $2,200 anchor; ×7.0 with corrected $2,930 anchor | **B** |
+| **KFF EHBS family premium 1988** | Backward-chain result from 1999 anchor via NHEA indicator (Session A, ADR-0012). Not a published KFF level; derived as chain[1989]/1.18. | **A** |
+| **KFF EHBS family premium 1989-1998** | Backward chain from 1999=$5,791 using: (a) KFF-published annual rates at benchmark years (1989=18%, 1990=13.5%, 1996=0.8%, 1998=3.7%, 1999=4.8%); (b) CMS NHE Table 21 per-enrollee PHI YoY growth for non-benchmark years (1991–1995, 1997). Implemented in `src/kff_chain.py`; ADR-0012 documents algorithm. All source rates are Tier-A primary sources. | **A** |
+| **Cumulative commercial-premium growth 1988→2019** | ×7.3 (NHEA-indicator chain, Session A). Updated from ×7.0 (V8 literature-shaped chain). | **A** |
 
 ### Income series — Tier A
 
