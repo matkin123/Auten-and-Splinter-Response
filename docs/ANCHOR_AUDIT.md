@@ -51,6 +51,17 @@ Promoted from Tier-C to Tier-A in Session B (ADR-0013) for the 2000 and 2019
 anchor years. 1988 anchors remain Tier-B/C pending a Session-D NMES-1987
 microdata upgrade.
 
+⚠️ **Framing-inconsistency caveat for 1988 vs 2000/2019.** The 1988 Q2/Q3
+anchors were estimated under a working-age "median worker" framing (Q3 admin =
+0.18, reflecting ESI dominance among prime-age earners). The 2000 and 2019
+anchors are MEPS measurements at the matching POVCAT level, which includes
+Medicare-aged households in every income band. The transition `1988 → 2000`
+therefore looks steeper than reality, especially for Q3 admin (0.18 → 0.365 →
+0.41). The cubic spline through these anchors will overstate the 1988→2000
+admin growth and may inflate the Q3 deflator wedge in Session C. This is the
+single most important caveat on the v9 headline; closure requires a
+methodology-matched 1988 anchor (item 5 below).
+
 | Anchor | Status | Notes |
 | --- | --- | --- |
 | 1988 Q1 admin = 50% (Dickman-revised scenario, default) | **B** | Anchored against Dickman et al. (2016) HA 35(7) Exhibit 2: Medicare 24.6% + Medicaid 23.8% = 48.4% of low-quintile spending in 1987, plus ~2pp for DSH/VA/charity. |
@@ -94,12 +105,41 @@ In priority order:
 
 3. **Calibrate α empirically against HCCI's commercial-vs-Medicare price-growth gap.** Replaces α = 0.5 round-number default with a directly-calibrated value. Effort: ~1 hour, HCCI public reports.
 
-4. **NMES-1987 microdata re-tabulation of healthcare-spending-by-quintile.** Replaces Tier-C 1988 hs and payer anchors with Tier-A. Effort: ~1 day, requires ICPSR access.
+4. **POVCAT → quintile blend for Q2.** Session B mapped Q2 → MEPS "Low income"
+   (125–199% FPL), but Q2's mean household income (CBO 2019: $53.3k ≈ 207% FPL
+   for 4-person) straddles the Low/Middle band cutoff. A naive sensitivity
+   check shows a 50/50 Low+Middle blend for Q2 would shift its 2019 admin
+   anchor from 0.615 to ~0.51 (and commercial 0.274 → ~0.37). The
+   methodologically clean fix is a population-weighted POVCAT blend per CBO
+   quintile using either MEPS HC microdata (PUMS-level access) or census
+   poverty distributions cross-tabulated against household-income quintiles.
+   Effort: ~half day if MEPS PUMS is accessible; otherwise it requires
+   reconstructing the joint distribution from ASEC or SIPP. Affects Q2 most;
+   Q1 and Q3 mappings are clean.
 
-After Session B's closures, only items 3 and 4 remain. The methodology document
-now presents this work as: "primary-source price data + Tier-A 2000/2019 payer
-mix + Tier-B 1988 Q1 anchor (Dickman) with Tier-C 1988 Q2/Q3 estimates, with
-the headline result robust across sensitivity bounds."
+5. **Methodology-matched 1988 anchor for Q2/Q3.** The current 1988 Q2/Q3
+   anchors were estimated under a "median worker" framing inconsistent with
+   the all-ages POVCAT-derived 2000 and 2019 anchors (see ⚠️ caveat above).
+   Either:
+   - Re-tabulate 1987 NMES (ICPSR 6247/6868) at the POVCAT level matching MEPS
+     to get a clean 1988 baseline. Best fix; ~1 day; requires ICPSR access.
+   - Or, as a stopgap, re-estimate 1988 Q2/Q3 anchors with an all-ages framing
+     using 1988 NHE component data + Census poverty distributions. Faster
+     (~half day) but Tier-B at best.
+
+6. **NMES-1987 microdata re-tabulation of healthcare-spending-by-quintile**
+   for the healthcare-share-of-consumption anchors `hs[g, 1988]`. Replaces
+   Tier-C 1988 `hs` anchors with Tier-A. Effort: ~1 day, requires ICPSR
+   access. Overlaps with item 5 (same NMES file); doing them together is
+   efficient.
+
+After Session B's closures, items 3–6 remain. Item 5 is the single most
+important gap (see ⚠️ caveat in the payer-mix section). The methodology
+document now presents this work as: "primary-source price data + Tier-A
+2000/2019 payer mix + Tier-B 1988 Q1 anchor (Dickman) with Tier-C 1988 Q2/Q3
+estimates that use a framing inconsistent with 2000/2019, headline result
+robust across sensitivity bounds within α ∈ [0.3, 0.7] and the documented
+±5pp Tier-C bound."
 
 ## The lesson from the KFF bug
 
