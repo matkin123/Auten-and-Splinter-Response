@@ -6,6 +6,12 @@ A "critique" is a methodological challenge — usually surfaced via `/critique` 
 external review — that doesn't yet have a resolution path captured in an ADR. Once the
 critique is addressed, link to the resolving ADR and mark Status: Resolved.
 
+## Adjacent reference docs
+
+- `literature_library.md` — published methodological literature used to ground the v9
+  adversarial-review personas (Session D output, feeds Session E). Not a critique file;
+  it is the substrate from which Session-E critiques will be generated.
+
 ## Format
 
 ```markdown
