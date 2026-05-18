@@ -51,10 +51,26 @@ pce[yr] = 100 * (col23_at_2019) / (col23_at_yr)
 ## Payer-mix anchors
 
 - **1988:** Dickman et al. (2016) *Health Affairs*, Q1 admin share 50%. Tier-B (ADR-0004).
-- **2000:** AHRQ MEPS HC Source-of-Payment by Income Quintile. Tier-C → Tier-A after
-  Session B.
-- **2019:** CBO 2018 DHI Exhibit 3 + MEPS HC 2019 cross-check. Tier-C → Tier-A after
-  Session B.
+- **2000:** AHRQ MEPS HC Source-of-Payment by Poverty Status (POVCAT). Tier-A
+  after Session B (ADR-0013).
+  - URL: https://datatools.ahrq.gov/meps-hc/ → Use, Expenditures, and Population →
+    Cross-sectional → Year 2000 → Estimates "Total expenditures ($)" → Primary
+    Groups "Source of payment" → Secondary Groups "Poverty status" → download CSV.
+  - File path (post-download): `data/raw/meps_hc_sop_total_2000.csv`
+- **2019:** AHRQ MEPS HC Source-of-Payment by Poverty Status (POVCAT). Tier-A
+  after Session B (ADR-0013). Cross-validated against CBO Pub 59509 imputed
+  Medicaid+Medicare+ESI by quintile.
+  - URL: same as 2000, with year 2019.
+  - File path: `data/raw/meps_hc_sop_total_2019.csv`
+- **CBO cross-validation:** Congressional Budget Office *Distribution of
+  Household Income* — Pub 57061 (1979–2018) and Pub 59509 (1979–2020). Imputed
+  Medicaid+CHIP, Medicare, and employer-paid health-insurance premiums by
+  household-income quintile. Tier-A.
+  - URLs: https://www.cbo.gov/publication/57061 and
+    https://www.cbo.gov/publication/59509 (look for "Additional data for
+    researchers" zip).
+  - File paths: `data/raw/cbo_57061_*.csv` and `data/raw/cbo_59509_*.csv` (tables
+    05 and 06 from each zip, "households ranked by inc before trans tax" view).
 
 ## Indicator series
 

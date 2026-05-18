@@ -8,46 +8,29 @@ Groups: Q1 (P0-20), Q2 (P20-40), Q3 (P40-60), B50 (P0-50 pop-weighted)
 STATUS PER ANCHOR
 =================
 
-  1988 anchors:  ⚠️ PLACEHOLDER — pending NMES-1987 microdata extraction.
-                 The values below are from Transfer File V5 with directional
-                 adjustments per the critique reassessment. NMES-1987 microdata
-                 (ICPSR 6247) was downloaded but the data file (06247-0001-Data.txt)
-                 was not uploaded to this environment; only the codebook PDF and
-                 documentation arrived. To replace with actual NMES values, see
-                 the NMES_1987_TODO.md document.
+  1988 anchors:  Tier-B (Dickman 2016 for Q1 admin; Q2/Q3/B50 inherited from
+                 transfer file). 1987 NMES microdata upgrade is deferred. See
+                 ADR-0004.
 
-  2000 anchors:  ⚠️ PLACEHOLDER — pending MEPS-2000 derivation. MEPS HC summary
-                 tables are publicly downloadable from AHRQ. Network restrictions
-                 in this environment prevent direct download, but the work is well-
-                 defined: AHRQ "Summary Data Tables" by income category for 2000.
+  2000 anchors:  Tier-A — payer mix derived from MEPS HC source-of-payment by
+                 poverty status, 2000 (`data/raw/meps_hc_sop_total_2000.csv`).
+                 See ADR-0013 for the POVCAT→quintile mapping rule.
 
-  2019 anchors:  ✓ Per Transfer File V5 Section 7.3, the D1+D2 / D3+D4 / B50 2019
-                 anchors are documented as derived from CBO 2018 exhibits with the
-                 component decomposition implied (Medicaid + Medicare imputed + ESI
-                 imputed + OOP) over (cash + all imputed transfers + ESI). Q3
-                 anchors are newly added per the priority list and use:
-                   - Healthcare share: derived from CBO 2018 quintile averages
-                     (~14-17% for Q3 in 2019, lower than B50 due to higher
-                     non-healthcare consumption denominator)
-                   - Payer mix: MEPS HC 2019 source-of-payment by income quintile
-                     (Q3 / middle quintile dominated by ESI commercial premium)
+  2019 anchors:  Tier-A — payer mix derived from MEPS HC source-of-payment by
+                 poverty status, 2019 (`data/raw/meps_hc_sop_total_2019.csv`).
+                 Cross-validated against CBO Pub 59509 Table 5/6 imputed
+                 Medicaid/Medicare/ESI by quintile; ADR-0013 documents the
+                 methodological gap (CBO premium-basis vs MEPS expenditure-basis).
 
-CRITICAL: Critic critique 2 noted that the 1988 admin-share anchor of 62% for
-D1+D2 is the weakest empirical link. Dickman et al. (2016) suggests ~48% public
-(Medicare+Medicaid) of bottom-quintile spending in 1987. A more conservative
-1988 D1+D2 admin share around 50% (down from 62%) is consistent with Dickman
-and STRENGTHENS the headline result. Until NMES microdata is in hand, this
-module provides two anchor scenarios:
-
-  ANCHOR_SCENARIO = 'transfer_v5'      → original values from transfer file
-  ANCHOR_SCENARIO = 'dickman_revised'  → 1988 D1+D2 admin lowered to 50%
-
-The two scenarios differ ONLY for the 1988 anchor of Q1's (D1+D2's) admin share.
-All other anchors are unchanged.
+The two scenarios (`transfer_v5`, `dickman_revised`) differ only in the
+1988 Q1 admin anchor (ADR-0005). All 2000 and 2019 anchors are identical
+across the two scenarios.
 """
 import pandas as pd
 import numpy as np
-from scipy.interpolate import CubicSpline
+# scipy is lazy-imported inside build_hs / build_payer so the anchor dicts
+# can be imported without dragging scipy into module scope (some test
+# environments have a scipy/numpy ABI mismatch).
 
 ANCHOR_YEARS = [1988, 2000, 2019]
 YEARS = list(range(1988, 2020))
@@ -75,7 +58,7 @@ ANCHOR_SCENARIO = 'dickman_revised'   # or 'transfer_v5'
 hs_anchors_transfer_v5 = {
     'Q1':  [0.200, 0.255, 0.322],   # Q1 = D1+D2 from transfer file
     'Q2':  [0.175, 0.225, 0.277],   # Q2 = D3+D4 from transfer file
-    'Q3':  [0.155, 0.180, 0.165],   # NEW: P40-60 — see derivation note below
+    'Q3':  [0.155, 0.180, 0.165],   # P40-60 — see derivation note below
     'B50': [0.175, 0.225, 0.290],   # transfer file V5
 }
 
@@ -102,60 +85,66 @@ hs_anchors_dickman = dict(hs_anchors_transfer_v5)
 # rest OOP (~12-15%). This makes Q3 the highest-commercial-exposure group in
 # the bottom 50% — the "median worker" panel of the v6 story.
 
+# 2000 and 2019 anchors below are MEPS-HC-derived (ADR-0013). Mapping:
+#   Q1 ≈ MEPS "Negative or poor" + "Near-poor"  (pop-weighted via total $)
+#   Q2 ≈ MEPS "Low income"
+#   Q3 ≈ MEPS "Middle income"
+# Channel collapse:
+#   admin      = Medicare + Medicaid + Other        (government-administered)
+#   commercial = Private                            (employer + direct private)
+#   oop        = Out of pocket
+# B50 = 0.4·Q1 + 0.4·Q2 + 0.2·Q3 (treating decile-5 ≈ Q3 admin pattern).
+# Computed values are reproducible from `data/raw/meps_hc_sop_total_{2000,2019}.csv`;
+# see `tests/test_payer_mix.py`.
+
 payer_anchors_transfer_v5 = {
     'Q1': {        # = D1+D2 from transfer file
-        'admin':      [0.62, 0.70, 0.78],
-        'commercial': [0.13, 0.10, 0.07],
-        'oop':        [0.25, 0.20, 0.15],
+        # 1988: V5-era placeholder admin = 62%
+        # 2000, 2019: MEPS HC SoP, Q1 ≈ pop-weighted (Poor+Near-poor)
+        'admin':      [0.62, 0.725, 0.802],
+        'commercial': [0.13, 0.127, 0.139],
+        'oop':        [0.25, 0.148, 0.059],
     },
     'Q2': {        # = D3+D4 from transfer file
-        'admin':      [0.30, 0.30, 0.30],
-        'commercial': [0.45, 0.50, 0.55],
-        'oop':        [0.25, 0.20, 0.15],
+        # 1988: estimate (no primary source extracted in this session)
+        # 2000, 2019: MEPS HC SoP, Q2 ≈ Low income
+        'admin':      [0.30, 0.569, 0.615],
+        'commercial': [0.45, 0.254, 0.274],
+        'oop':        [0.25, 0.177, 0.111],
     },
-    'Q3': {        # NEW: P40-60 "median worker"
-        # Sources (when official data is in hand): MEPS HC source-of-payment by
-        # income quintile (1996, 2000, 2019 → interpolate); CPS coverage by
-        # quintile for 1988. Anchors below are reasonable best estimates.
-        'admin':      [0.18, 0.15, 0.13],   # Medicare for older slice + minor Medicaid
-        'commercial': [0.55, 0.65, 0.73],   # ESI rises with managed care + ACA mandate
-        'oop':        [0.27, 0.20, 0.14],   # OOP falls as insurance coverage rises
+    'Q3': {        # P40-60
+        # 1988: estimate (weakest anchor; flagged in ANCHOR_AUDIT.md)
+        # 2000, 2019: MEPS HC SoP, Q3 ≈ Middle income
+        'admin':      [0.18, 0.365, 0.410],
+        'commercial': [0.55, 0.444, 0.458],
+        'oop':        [0.27, 0.190, 0.132],
     },
-    'B50': {       # pop-weighted aggregate for transfer-file consistency
-        'admin':      [0.39, 0.42, 0.45],
-        'commercial': [0.35, 0.38, 0.40],
-        'oop':        [0.26, 0.19, 0.14],   # adjusted slightly: 0.20→0.19 for 2000
+    'B50': {       # 0.4·Q1 + 0.4·Q2 + 0.2·Q3
+        # 1988 from existing transfer-file derivation; 2000/2019 recomputed from above.
+        'admin':      [0.39, 0.591, 0.649],
+        'commercial': [0.35, 0.241, 0.257],
+        'oop':        [0.26, 0.168, 0.095],
     },
 }
 
-# Dickman-revised: 1988 Q1 admin lowered from 62% to 50%, with the released
-# share going proportionally to commercial and OOP (more ESI exposure among
-# working poor pre-Medicaid expansions, more OOP among uninsured).
+# Dickman-revised: 1988 Q1 admin lowered from 62% to 50% (ADR-0004); released
+# share goes proportionally to commercial (+7pp) and OOP (+5pp). 2000/2019
+# anchors are identical to transfer_v5 (only 1988 Q1 differs).
 payer_anchors_dickman = {
     'Q1': {
-        'admin':      [0.50, 0.70, 0.78],   # ↓ 12pp in 1988
-        'commercial': [0.20, 0.10, 0.07],   # ↑ 7pp in 1988
-        'oop':        [0.30, 0.20, 0.15],   # ↑ 5pp in 1988
+        'admin':      [0.50, 0.725, 0.802],
+        'commercial': [0.20, 0.127, 0.139],
+        'oop':        [0.30, 0.148, 0.059],
     },
-    'Q2': {        # unchanged
-        'admin':      [0.30, 0.30, 0.30],
-        'commercial': [0.45, 0.50, 0.55],
-        'oop':        [0.25, 0.20, 0.15],
-    },
-    'Q3': {        # unchanged from above
-        'admin':      [0.18, 0.15, 0.13],
-        'commercial': [0.55, 0.65, 0.73],
-        'oop':        [0.27, 0.20, 0.14],
-    },
+    'Q2': dict(payer_anchors_transfer_v5['Q2']),
+    'Q3': dict(payer_anchors_transfer_v5['Q3']),
     'B50': {
-        # B50 1988 admin recomputed assuming Q1 admin = 50% rather than 62%
-        # Original B50 1988 admin in transfer = 0.39
-        # B50 = 0.4*Q1 + 0.4*Q2 + 0.2*D5 (pop-weighted with D5 ≈ Q3 admin pattern)
-        # New: 0.4*0.50 + 0.4*0.30 + 0.2*0.10 ≈ 0.34
-        # Diff: -0.05. Distribute to commercial (+0.03) and OOP (+0.02).
-        'admin':      [0.34, 0.42, 0.45],
-        'commercial': [0.38, 0.38, 0.40],
-        'oop':        [0.28, 0.19, 0.14],
+        # Recompute 1988 B50 admin under Q1 admin = 0.50:
+        #   0.4·0.50 + 0.4·0.30 + 0.2·0.18 ≈ 0.36  (treat D5 ≈ Q3 admin pattern)
+        # Distribute the -0.03 admin reduction proportionally to commercial (+0.02) / OOP (+0.01).
+        'admin':      [0.36, 0.591, 0.649],
+        'commercial': [0.37, 0.241, 0.257],
+        'oop':        [0.27, 0.168, 0.095],
     },
 }
 
@@ -165,6 +154,7 @@ payer_anchors_dickman = {
 
 def build_hs(scenario='dickman_revised'):
     """Healthcare share of consumption, time-varying via cubic spline."""
+    from scipy.interpolate import CubicSpline
     src = hs_anchors_dickman if scenario == 'dickman_revised' else hs_anchors_transfer_v5
     out = {}
     for g, anchors in src.items():
@@ -175,6 +165,7 @@ def build_hs(scenario='dickman_revised'):
 
 def build_payer(scenario='dickman_revised'):
     """Payer mix by group, time-varying via cubic spline, renormalized to sum to 1."""
+    from scipy.interpolate import CubicSpline
     src = payer_anchors_dickman if scenario == 'dickman_revised' else payer_anchors_transfer_v5
     out = {}
     for g, channels in src.items():

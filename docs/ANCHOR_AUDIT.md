@@ -45,18 +45,23 @@ Every numerical constant in the model, classified by how it was sourced. This do
 | hs[B50, *] | **B** | Inherited from prior transfer-file derivation. |
 | 2000 anchors for all groups | **C** | Cubic-spline-friendly midpoints between 1988 and 2019 anchors, calibrated against MEPS HC summary tables. Not independently extracted. |
 
-### Payer-mix anchors `payer[g, t]` — Tier B/C
+### Payer-mix anchors `payer[g, t]` — Tier A/B
+
+Promoted from Tier-C to Tier-A in Session B (ADR-0013) for the 2000 and 2019
+anchor years. 1988 anchors remain Tier-B/C pending a Session-D NMES-1987
+microdata upgrade.
 
 | Anchor | Status | Notes |
 | --- | --- | --- |
 | 1988 Q1 admin = 50% (Dickman-revised scenario, default) | **B** | Anchored against Dickman et al. (2016) HA 35(7) Exhibit 2: Medicare 24.6% + Medicaid 23.8% = 48.4% of low-quintile spending in 1987, plus ~2pp for DSH/VA/charity. |
 | 1988 Q1 admin = 62% (transfer_v5 alternative scenario) | **C** | Original V5 value; origin unclear. Both scenarios reported in sensitivity. |
 | 1988 Q1 commercial = 20% / OOP = 30% | **C** | Residual after admin; allocation between commercial and OOP is an estimate. |
-| 2019 Q1 admin = 78% / commercial = 7% / OOP = 15% | **C** | Inherited from prior transfer-file derivation, attributed to CBO 2018 DHI Exhibit 3. The CBO exhibit was *not* directly re-extracted in this iteration; the values are plausible given CBO's reported Medicaid + Medicare imputed values for the lowest quintile, but cannot be guaranteed to one-percentage-point precision. |
 | 1988 Q3 admin = 18% / commercial = 55% / OOP = 27% | **C** | Estimated. The shape (Q3 is the most commercial-exposed group) is well-documented in the ESI-coverage literature. The exact split is an estimate. |
-| 2019 Q3 admin = 13% / commercial = 73% / OOP = 14% | **C** | Estimated. Consistent with MEPS Source of Payment by Income Quintile for the middle quintile but not directly re-extracted from MEPS HC tables in this iteration. |
-| 1988 Q2 / 2019 Q2 / B50 anchors | **C** | Linear-residual estimates between Q1 and Q3, weighted by relative population coverage. |
-| 2000 payer-mix anchors (all groups) | **C** | Cubic-spline-friendly midpoints calibrated against MEPS HC. |
+| 1988 Q2 / B50 anchors | **C** | Linear-residual estimates between Q1 and Q3, weighted by relative population coverage. |
+| 2000 payer-mix anchors (Q1/Q2/Q3) | **A** | MEPS HC Source-of-Payment by Poverty Status, 2000 (`data/raw/meps_hc_sop_total_2000.csv`). POVCAT→quintile mapping: Q1 = pop-weighted (Poor + Near-poor); Q2 = Low income; Q3 = Middle income. ADR-0013. |
+| 2000 B50 payer-mix anchor | **A** | Pop-weighted aggregate `0.4·Q1 + 0.4·Q2 + 0.2·Q3` from the Tier-A Q1/Q2/Q3 anchors above. ADR-0013. |
+| 2019 payer-mix anchors (Q1/Q2/Q3) | **A** | MEPS HC Source-of-Payment by Poverty Status, 2019 (`data/raw/meps_hc_sop_total_2019.csv`). Same mapping as 2000. Cross-validated against CBO Pub 59509 Tables 5/6 imputed Medicaid+Medicare+ESI values by quintile (`data/raw/cbo_59509_*.csv`); the CBO ↔ MEPS gap on admin:commercial is methodological — CBO measures premiums-in, MEPS measures payments-out — and bounded at ≤20pp, documented in ADR-0013. |
+| 2019 B50 payer-mix anchor | **A** | Pop-weighted aggregate from the Tier-A Q1/Q2/Q3 anchors above. ADR-0013. |
 
 ### Model parameters
 
@@ -77,15 +82,24 @@ The sensitivity table in `data/derived/sensitivity_table.txt` reports the headli
 
 In priority order:
 
-1. **Pull the actual CBO 2018 DHI Exhibit 3** Medicaid + Medicare imputed values for the lowest quintile. Replaces the Tier-C 2019 Q1 payer-mix anchor with Tier-A. Effort: ~30 min, public CBO PDF.
+1. ~~CBO 2018 DHI Exhibit 3 extraction.~~ **Closed in Session B (ADR-0013):** CBO
+   Pub 57061 + Pub 59509 supplemental data extracted to `data/raw/cbo_*.csv` and
+   used as MEPS cross-validation. CBO ↔ MEPS gap on admin:commercial is
+   methodological (premiums-in vs payments-out) and bounded at ≤20pp.
 
-2. **Pull MEPS HC Source of Payment by Income Quintile tables** for 2000 and 2019. Replaces Tier-C 2019/2000 Q2/Q3 anchors. Effort: ~1-2 hours, public AHRQ MEPS web tables.
+2. ~~MEPS HC Source of Payment by Income Quintile tables for 2000 and 2019.~~
+   **Closed in Session B (ADR-0013):** MEPS-HC source-of-payment by POVCAT
+   extracted to `data/raw/meps_hc_sop_*.csv`; payer-mix anchors at 2000 and 2019
+   are now Tier-A.
 
 3. **Calibrate α empirically against HCCI's commercial-vs-Medicare price-growth gap.** Replaces α = 0.5 round-number default with a directly-calibrated value. Effort: ~1 hour, HCCI public reports.
 
 4. **NMES-1987 microdata re-tabulation of healthcare-spending-by-quintile.** Replaces Tier-C 1988 hs and payer anchors with Tier-A. Effort: ~1 day, requires ICPSR access.
 
-Until items 1-3 are done, the methodology document presents this work as: "primary-source price data + literature-anchored payer-mix estimates, with the headline result robust across sensitivity bounds." Not "a peer-reviewable replacement for A&S."
+After Session B's closures, only items 3 and 4 remain. The methodology document
+now presents this work as: "primary-source price data + Tier-A 2000/2019 payer
+mix + Tier-B 1988 Q1 anchor (Dickman) with Tier-C 1988 Q2/Q3 estimates, with
+the headline result robust across sensitivity bounds."
 
 ## The lesson from the KFF bug
 
