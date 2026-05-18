@@ -9,7 +9,9 @@ re-deflated by a basket weighted by its actual payer mix (Medicaid/Medicare admi
 prices vs. commercial premium growth vs. out-of-pocket).
 
 We accept every nominal income figure A&S report. The critique is about deflator choice
-only.
+only. The welfare-lens / willingness-to-pay literature (Finkelstein/Hendren/Luttmer 2019,
+Hall and Jones 2007, etc.) is acknowledged in write-ups but explicitly out of scope as a
+methodology to engage with — see ADR-0014.
 
 ## Audience
 

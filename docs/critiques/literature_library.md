@@ -346,6 +346,14 @@ ADR-0004 records; the 1988 anchor logic in our model traces to this paper.
 
 ### Entry 9. Finkelstein, Hendren, Luttmer (2019) — welfare value of Medicaid
 
+⚠️ **Out-of-scope-by-design (ADR-0014).** This entry is kept in the library
+because the project *acknowledges* the WTP literature, but it is **not** used
+to ground persona objections in Session E. The account-lens scope means we
+accept A&S nominal healthcare-financed consumption at its dollar value and
+re-deflate it; we do not re-weight it by recipient willingness-to-pay. The
+WTP literature will be named in the limitations section of any public
+write-up. See ADR-0014 for the full scope decision.
+
 **Citation.** Amy Finkelstein, Nathaniel Hendren, Erzo F.P. Luttmer, "The
 Value of Medicaid: Interpreting Results from the Oregon Health Insurance
 Experiment," *Journal of Political Economy* 127(6):2836–2874, December 2019.
@@ -360,22 +368,23 @@ already receiving in implicit insurance via uncompensated care). Medicaid
 generates ~$0.60 per dollar of government spending as a transfer to the
 providers of implicit insurance for the uninsured.
 
-**Mechanism bearing on the wedge.** Our model treats Q1 nominal healthcare
-consumption (administered prices) as "real consumption" once deflated. If
-Medicaid is worth $0.20–$0.40 per dollar to recipients, then the welfare
-interpretation of slow-administered-price-growth is ambiguous. Slow price
-growth could mean (a) Q1 is getting genuinely more for less, which is the
-deflator interpretation; or (b) Q1 is getting a transfer that is heavily
-discounted in their utility relative to its nominal cost, so slow price
-growth means the *transfer value* is also slow-growing.
+**Why this is out of scope despite being a real critique.** A WTP-rescaled
+deflator analysis is a deeper but different argument than ours. Ours: "if
+you accept the nominal numbers, the deflator is wrong." A WTP-rescaled
+argument: "the nominal numbers themselves overstate consumption-equivalent
+value." Engaging both at once collapses our surgical critique into a wider
+"throw out the whole framework" claim, loses the audience-tractable framing,
+and opens an empirical surface (time-varying WTP for Medicaid + Medicare +
+ESI + OOP, 1988 to 2019) that the literature does not settle. See ADR-0014.
 
-**What a persona grounded in this paper attacks.** A *distributional
-referee* persona would argue that any deflator-based critique of real-income
-trends for Q1 should engage with the welfare-value-of-public-insurance
-literature. They would push us to add a robustness check that scales Q1
-Medicaid-financed consumption by 0.2 to 0.4 before deflating, and report the
-wedge under that alternative. This is a substantive methodology fork, not a
-cosmetic critique — it could shrink or invert our Q1 wedge.
+**What a persona grounded in this paper would attack — and what triage will
+do with it.** A welfare-lens persona would push us to add a robustness check
+that scales Q1 Medicaid-financed consumption by 0.2 to 0.4 before deflating.
+Per ADR-0014, Session F triage classifies any such objection as
+**"Acknowledged limitation — out of scope by ADR-0014"** rather than a
+load-bearing fork. The persona prompts in Session E are constructed so this
+critique is *not generated* from the library; if it appears anyway from a
+persona's general knowledge, the triage label is pre-determined.
 
 **Confidence.** A. The $0.20–$0.40 range and the ~$0.60 transfer-to-
 providers finding are the canonical results of this paper.
@@ -392,12 +401,16 @@ listed entries (not merely cite them).
 | --- | --- | --- |
 | **Chicago skeptic** — defends A&S, attacks our deflator scheme as ad hoc | 1, 2, 7 | 4, 5 |
 | **Health-econ methodologist** — attacks our use of CPI Medical, BEA PCE Healthcare, and KFF premiums as price proxies | 4, 5, 6, 7 | 1 |
-| **Distributional referee** — attacks our nominal-income acceptance, framing inconsistency, and welfare interpretation | 2, 3, 8, 9 | 1, 7 |
+| **Distributional referee** — attacks our nominal-income acceptance, framing inconsistency, and account-lens scoping (NOT welfare interpretation — see ADR-0014) | 2, 3, 8 | 1, 7 |
 
 Two entries appear in two persona briefs (Entry 1 — the target paper; Entry
-7 — Cooper et al., which speaks to both α calibration and the welfare
-interpretation of commercial-price rents). This is intentional: the strongest
-critiques will come from places where personas overlap.
+7 — Cooper et al., which speaks to both α calibration and the
+account-lens interpretation of commercial-price rents). This is intentional:
+the strongest critiques will come from places where personas overlap.
+
+Entry 9 (FHL 2019) is in the library but is **not assigned to any persona**
+per ADR-0014; the welfare-lens / WTP critique is acknowledged but explicitly
+out of scope for this project.
 
 ## What is *not* in this library
 
@@ -410,11 +423,10 @@ gap:
   payer-mix anchors but not itself a methodological-critique paper. Worth
   adding if the Session E personas ask about the "official" distributional
   framework as a contrast to PSZ and A&S.
-- **Hall & Jones (2007) QJE** "The Value of Life and the Rise in Health
-  Spending" — argues healthcare-spending growth reflects rising marginal
-  utility of health relative to other consumption as people get richer. A
-  fundamental challenge to *any* deflator-based interpretation of healthcare
-  consumption growth. Strong candidate for round 2.
+- ~~**Hall & Jones (2007) QJE** "The Value of Life and the Rise in Health
+  Spending"~~ — welfare-lens framing, **out of scope by ADR-0014.**
+  Acknowledged in write-up limitations alongside FHL 2019; not engaged with
+  as a methodology.
 - **Reinhardt (2003) Health Affairs** "It's the Prices, Stupid" — the
   comparative-international-prices argument. Adjacent to Cooper et al. but
   with a different empirical strategy.
