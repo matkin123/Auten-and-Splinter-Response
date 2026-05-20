@@ -77,9 +77,11 @@ from A&S and PSZ camps.
 
 ## Open methodological exposure
 
-- **α=0.5 is a round-number default.** Defensible empirically but is the single most
-  attackable parameter to an academic critic. Not blocking v9; flagged for post-Session C
-  attention. See ADR-0003.
+- **α=0.5 is a literature-anchored midpoint (ADR-0015).** Triangulates HCCI 2010s
+  (~0.7), Sheiner-Malinovskaya / Hall-Jones (~0.6–0.7), and Cutler-style
+  quality-adjusted lower bound. Reclassified Tier-B in `docs/ANCHOR_AUDIT.md`
+  (Session F follow-on). Sensitivity over α ∈ {0.3, 0.5, 0.7} retained. Time-varying
+  α(t) considered and deferred in ADR-0015.
 - **2000 anchor is interpolated, not observed.** Session B partially closes this for the
   payer-mix series. Healthcare-share 2000 anchor remains spline-interpolated.
 - **Dickman 1988 Q1 anchor is Tier-B, not A.** A future session may attempt 1987 NMES

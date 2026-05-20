@@ -78,7 +78,7 @@ methodology-matched 1988 anchor (item 5 below).
 
 | Parameter | Source | Status |
 | --- | --- | --- |
-| α = 0.5 (baseline commercial-vs-administered blend) | "HCCI 2010-2019 commercial-vs-Medicare price-growth differential" — the qualitative principle is right (premiums bundle non-price drivers, so split the difference) but the specific α = 0.5 is a round-number default, not a directly calibrated value | **C** |
+| α = 0.5 (baseline commercial-vs-administered blend) | Literature-anchored midpoint per ADR-0015. Triangulates HCCI 2014–2023 annual reports (~0.7 for 2010s), Sheiner-Malinovskaya 2016 / Hall-Jones 2007 (~0.6–0.7), Cooper-Craig-Gaynor-Van Reenen 2019 (existence of the price gap), and Cutler-McClellan 2001 / Cutler-Rosen-Vijan 2006 quality-adjustment lower bound. Reclassified from Tier-C to Tier-B in Session F follow-on. | **B** |
 | α range {0, 0.3, 0.5, 0.7, 1.0} for sensitivity | Spans plausible literature range | **B** |
 
 ## What this means for credibility
@@ -103,7 +103,7 @@ In priority order:
    extracted to `data/raw/meps_hc_sop_*.csv`; payer-mix anchors at 2000 and 2019
    are now Tier-A.
 
-3. **Calibrate α empirically against HCCI's commercial-vs-Medicare price-growth gap.** Replaces α = 0.5 round-number default with a directly-calibrated value. Effort: ~1 hour, HCCI public reports.
+3. ~~Calibrate α empirically against HCCI's commercial-vs-Medicare price-growth gap.~~ **Superseded by ADR-0015 (Session F follow-on).** The literature triangulation behind α = 0.5 is now documented; α is reclassified Tier-B. A quantitative time-varying α(t) construction remains feasible (HCCI Tier-A 2010-2023; Aizcorbe-Liebman Tier-B 2000-2009) but was judged not cost-beneficial in Session F since the aggregate literature-implied α averages ≈ 0.5 over the full window. Reopen only if a future adversarial round re-surfaces α as load-bearing.
 
 4. **POVCAT → quintile blend for Q2.** Session B mapped Q2 → MEPS "Low income"
    (125–199% FPL), but Q2's mean household income (CBO 2019: $53.3k ≈ 207% FPL
