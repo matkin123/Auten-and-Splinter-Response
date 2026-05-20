@@ -391,11 +391,173 @@ providers finding are the canonical results of this paper.
 
 ---
 
-## Persona-to-entries mapping (for Session E)
+## Round 2 additions (Session H, 2026-05-20)
 
-The three reviewer-persona prompts Session E will draft should be grounded in
-these entries roughly as follows. Each persona is told to *argue from* the
-listed entries (not merely cite them).
+Three additional entries added to ground the round-2 adversarial-review
+personas (`docs/critiques/personas/round2/`). The design goal of round 2 is
+to attack the model from angles round 1 did not press — primarily the
+*data infrastructure* under the framework (KFF chain, splines, Tier-C
+anchors, B50-as-cohort), the *aggregation properties* of the group-specific
+deflators, and the *magnitude prior* on what a deflator-choice critique
+should and shouldn't move. The new entries are numbered 10–12 to preserve
+the round-1 numbering used in `personas/chicago_skeptic.md`,
+`personas/health_econ.md`, and `personas/distributional_referee.md`.
+
+---
+
+### Entry 10. Aguiar & Bils (2015) — consumption-inequality measurement standards
+
+**Citation.** Mark Aguiar and Mark Bils, "Has Consumption Inequality Mirrored
+Income Inequality?" *American Economic Review* 105(9):2725–2756, September
+2015. DOI: 10.1257/aer.20120599.
+
+**What it argues.** Builds a method for correcting CEX expenditure data for
+the well-documented divergence between CEX aggregates and NIPA PCE,
+focusing on whether the CEX undercount is uniform across the income
+distribution. Demonstrates that consumption inequality has in fact tracked
+income inequality much more closely than naive CEX-based estimates suggest,
+once measurement error is allocated by good category. Methodologically, the
+paper is a canonical demonstration that the *consumption-share-by-quintile*
+object (which our model's `hs[g, t]` anchors approximate) is a fragile
+measurement that requires either microdata access or carefully justified
+imputation.
+
+**Mechanism bearing on the wedge.** Our healthcare-share-of-consumption
+anchors `hs[g, t]` (`docs/ANCHOR_AUDIT.md`, Tier-B/C row) are the weight
+placed on the healthcare deflator within each group's total deflator. The
+Q3 1988 anchor (15.5%) is flagged in the audit as "the weakest anchor in
+the model." A cubic spline through three estimated anchors (1988, 2000,
+2019) produces a smooth weight series that has structurally limited
+information content. Aguiar–Bils is the relevant external benchmark: if you
+want a defensible consumption-share-by-quintile series, you need either
+microdata or a documented allocation method, not splined midpoints.
+
+**What a persona grounded in this paper attacks.** A *replication /
+data-infrastructure* persona attacks the entire `hs[g, t]` construction.
+Two specific lines: (i) the spline interpolation through Tier-C midpoints
+contains no real information beyond the endpoints and the smoothness
+assumption itself; (ii) the *level* of healthcare share at the bottom of
+the distribution is exactly the kind of measurement where Aguiar–Bils show
+that CEX-based estimates are systematically biased downward and microdata
+re-tabulation is required. Bears as well on the B50-as-period vs
+B50-as-cohort question — Aguiar–Bils explicitly note that fixed-quintile
+re-sampling and household-panel tracking give different inequality answers.
+
+**Confidence.** A. The paper's central methodological move and headline
+results are standard course material in graduate empirical micro.
+
+---
+
+### Entry 11. Dunn, Liebman, Shapiro (2015/2018) — BEA disease-based reconciliation
+
+**Citation.** Abe Dunn, Eli Liebman, Adam Hale Shapiro, "Implications of
+Utilization Shifts on Medical-Care Price Measurement," *Journal of Health
+Economics* 38:135–145, December 2014; and ongoing BEA *Survey of Current
+Business* releases ("Health Care Spending Slowdown," SCB October 2015;
+"Medical-Care Price Indexes" updates 2016–2018). Builds on Aizcorbe &
+Nestoriak (2011).
+
+**What it argues.** Constructs and maintains BEA's experimental
+disease-based price index, which prices the treatment of conditions rather
+than the inputs to treatment. Reports that the disease-based index grows
+materially slower than standard BEA PCE Healthcare — on the order of
+0.5–1.0 pp/yr at the aggregate level, with category-level differences
+larger. Methodologically, the paper is part of an active NIPA
+reconciliation program: the goal is to bring price-index construction into
+line with what the NIPA *aggregate* should reflect, not to replace BEA PCE
+Healthcare with a single alternative.
+
+**Mechanism bearing on the wedge.** Our model uses BEA PCE Healthcare
+(×2.68 over 1988→2019) as the proxy for administered-price growth, and
+implicitly treats that index as the right object for a deflator
+construction. Dunn–Liebman–Shapiro are explicit that BEA itself does *not*
+treat it as the right object — they publish an experimental disease-based
+index precisely because the standard one is known to be biased upward on
+input-substitution grounds. A defender of our framework who cites BEA as
+the conservative price proxy is using a series whose own constructors
+have published a corrected version pointing in the same direction as the
+Cutler hedonic critique.
+
+**What a persona grounded in this paper attacks.** A *national-accounts /
+aggregation referee* persona attacks (i) the choice of BEA PCE Healthcare
+as the administered-price proxy when BEA itself publishes a more defensible
+disease-based series; (ii) the *aggregation* properties of the model's
+group-specific deflators — do they aggregate back to BEA PCE Healthcare,
+to BEA disease-based, or to neither? — and what the implied residual means;
+(iii) the implicit assumption that input-side price growth (BEA PCE
+Healthcare) is what Medicare PFS / Medicaid FFS / IPPS market basket
+actually move with.
+
+**Confidence.** B. The general thrust (BEA disease-based experimental work
+running below standard PCE Healthcare), the JHE-paper authorship, and the
+0.5–1.0 pp/yr difference are well-established. The specific SCB vintage
+chaining required to build a continuous 1988→2019 series is more
+specialized and the numbers cited here should be verified before being
+treated as load-bearing.
+
+---
+
+### Entry 12. Gordon (2016) — long-run quality-adjustment magnitudes
+
+**Citation.** Robert J. Gordon, *The Rise and Fall of American Growth: The
+U.S. Standard of Living Since the Civil War*. Princeton University Press,
+January 2016. ISBN 978-0691147727. (See also Gordon, "Apparel Prices
+1914–1993 and the Hulten-Bruegel Paradox," and the methodological appendices
+on price-index construction.)
+
+**What it argues.** Long-run examination of US growth and price-index
+construction. Two threads relevant to the wedge framework: (a) systematic
+upward bias in measured prices for quality-shifting goods is *large* over
+long horizons — Gordon argues that the true Boskin-corrected medical-care
+component bias is at the high end of the Commission's range, on the order
+of 2–3 pp/yr cumulative over the post-1980 period; (b) deflator-choice
+effects on level series compound non-linearly over time — a 1pp/yr
+deflator-choice difference compounds to ~36% in cumulative-growth terms
+over 31 years, dwarfing typical income-inequality effect sizes. The book
+sets a magnitude prior on what a deflator-choice critique should and
+shouldn't be expected to move.
+
+**Mechanism bearing on the wedge.** Our headline "5–8 pp over 31 years"
+sounds substantial in B50-real-growth terms but is small relative to the
+class of effects Gordon documents. The annual-rate equivalent is roughly
+0.17–0.27 pp/yr — well inside the Boskin Commission's uncorrected
+medical-component bias of ~1 pp/yr, and an order of magnitude smaller than
+some of the long-run deflator-choice effects Gordon highlights for
+quality-adjusted goods. A critic with the Gordon magnitude prior asks:
+either the wedge mechanism is bigger than reported (and the model is
+under-stating), or the deflator-choice problem in healthcare is genuinely
+small and the headline framing overstates the methodological stakes.
+
+**What a persona grounded in this paper attacks.** A *long-run
+quantitative-history* persona attacks (i) the *magnitude framing* — 5–8 pp
+of dissolved growth, framed as "10–15% of B50 growth," is unusually
+sensitive to the choice of denominator (B50 growth 1988→2019 is small;
+1948→2019 would dilute it; 2000→2019 would amplify it as a percentage);
+(ii) the *headline rhetoric* — once O5 has forced a spread-not-level
+framing (per `writeup-disease-based-deflators` memory), the "real growth
+dissolves" headline is in tension with the methodology and the framing
+hangs on which deflator level is treated as the anchor; (iii) the
+*accumulated scope narrowings* — Session F closed out PSZ symmetry, NIPA
+program-wide consistency, employer-premium imputation, retained corporate
+income, tax-unit choice. A historian asks what *positive* claim survives
+all these scope-outs at the headline level.
+
+**Confidence.** A on the book's general thesis and on price-index
+methodology; B on specific magnitude attributions used in the persona
+brief. The book is widely-read graduate macroeconomics reference material;
+the specific numbers cited (2–3 pp/yr post-1980 medical, 36% cumulative
+1pp/yr 31-year) are arithmetic from the underlying methodology and should
+be sanity-checked rather than quoted verbatim.
+
+---
+
+## Persona-to-entries mapping
+
+The reviewer-persona prompts (round 1 in `personas/`, round 2 in
+`personas/round2/`) are grounded in these entries as follows. Each persona
+is told to *argue from* the listed entries (not merely cite them).
+
+**Round 1** (Session E; responses triaged in Session F):
 
 | Persona | Primary entries | Secondary entries |
 | --- | --- | --- |
@@ -403,14 +565,25 @@ listed entries (not merely cite them).
 | **Health-econ methodologist** — attacks our use of CPI Medical, BEA PCE Healthcare, and KFF premiums as price proxies | 4, 5, 6, 7 | 1 |
 | **Distributional referee** — attacks our nominal-income acceptance, framing inconsistency, and account-lens scoping (NOT welfare interpretation — see ADR-0014) | 2, 3, 8 | 1, 7 |
 
-Two entries appear in two persona briefs (Entry 1 — the target paper; Entry
-7 — Cooper et al., which speaks to both α calibration and the
-account-lens interpretation of commercial-price rents). This is intentional:
-the strongest critiques will come from places where personas overlap.
+**Round 2** (Session H; responses to be triaged in a subsequent session):
 
-Entry 9 (FHL 2019) is in the library but is **not assigned to any persona**
-per ADR-0014; the welfare-lens / WTP critique is acknowledged but explicitly
-out of scope for this project.
+| Persona | Primary entries | Secondary entries |
+| --- | --- | --- |
+| **Replication / data-infrastructure skeptic** — attacks the data construction beneath the framework (KFF chain, splines, Tier-C anchors, B50-as-cohort) | 1, 8, 10 | 6 |
+| **National-accounts / aggregation referee** — attacks aggregation identity and α-triangulation rigor across heterogeneous measurement objects | 1, 6, 7, 11 | 4 |
+| **Long-run quantitative-history skeptic** — attacks the magnitude prior, the headline rhetoric after the spread-not-level retreat, and the accumulated scope narrowings | 4, 5, 12 | 1 |
+
+Two entries appear in two round-1 persona briefs (Entry 1 — the target
+paper; Entry 7 — Cooper et al., which speaks to both α calibration and the
+account-lens interpretation of commercial-price rents). Round 2 deliberately
+reuses Entry 1 across all three personas (every account-lens critique runs
+through A&S) and shares Entry 6 (Aizcorbe–Nestoriak) and Entries 4/5
+(Cutler / Boskin) with round 1 to test whether the round-1 surviving
+objections re-surface from genuinely different angles.
+
+Entry 9 (FHL 2019) remains **not assigned to any persona** in either
+round per ADR-0014; the welfare-lens / WTP critique is acknowledged but
+explicitly out of scope for this project.
 
 ## What is *not* in this library
 
