@@ -90,7 +90,13 @@ analytically / via scipy-free endpoint script and say so.
 
 ---
 
-## Session 2 — Annual CBO payer mix (own ADR) — LOCKED
+## Session 2 — Annual CBO payer mix (own ADR) — DONE (ADR-0018)
+
+**Outcome.** CBO Pub 59509 promoted to the payer-mix SHAPE input; MEPS keeps the
+LEVELS via a piecewise-linear offset (exact at anchors, so the headline wedge is
+unchanged). OOP stays on the MEPS spline (CBO has none). `build_payer_extended` adds
+the Q4/Q5/within-top-splits/Top1 panel. Verified pandas/scipy-free by
+`scripts/cbo_payer_verify.py` (pytest still blocked by the NumPy ABI break).
 
 **Type:** model + ADR. The cleanest win; the data is already in the repo.
 
@@ -318,7 +324,7 @@ ANCHOR_AUDIT.md. One PR.
 ## ADR ledger for this block
 
 - **ADR-0016** — window shift to 2000→2019 (Session 1).
-- **ADR-00xx** — annual CBO payer mix, MEPS-anchored (Session 2).
+- **ADR-0018** — annual CBO payer mix, MEPS-anchored (Session 2). DONE.
 - **ADR-0017** — Medicare BEA-discount admin fallback. ON DISK, UNPUBLISHED. Publish
   only if Session 3's comprehensive-admin exploration fails; supersede if it succeeds.
 - **ADR-00xx** — comprehensive admin-price index (Session 3, only if feasible).

@@ -1,9 +1,19 @@
 """
-Healthcare-share-of-consumption and payer-mix anchors by income group.
+Healthcare-share-of-consumption and payer-mix series by income group.
 
-Three anchor years: 1988, 2000, 2019. Cubic spline interpolation in between.
+Healthcare share (hs): three anchor years 1988/2000/2019, cubic-spline interpolated.
 
-Groups: Q1 (P0-20), Q2 (P20-40), Q3 (P40-60), B50 (P0-50 pop-weighted)
+Payer mix: LEVELS from the MEPS anchors at 1988/2000/2019; the annual SHAPE
+(time-path) of the admin-vs-commercial split is the observed CBO income distribution
+(Pub 59509), re-levelled onto MEPS at each anchor (ADR-0018). CBO is on a
+premiums/contributions basis ~20pp off the MEPS expenditure basis, so it supplies
+only the shape; a piecewise-linear offset pins it to MEPS at the anchors (exact
+there, so the 2000/2019 anchors and the headline wedge are unchanged). OOP, which
+CBO does not measure, stays on the MEPS-anchored cubic spline.
+
+Groups: Q1 (P0-20), Q2 (P20-40), Q3 (P40-60), B50 (P0-50 pop-weighted).
+`build_payer_extended()` adds Q4, Q5, the within-top-quintile splits (P81_90 /
+P91_95 / P96_99) and Top1 — the all-quintiles + top-1% panel CBO unlocks for free.
 
 STATUS PER ANCHOR
 =================
@@ -22,18 +32,48 @@ STATUS PER ANCHOR
                  Medicaid/Medicare/ESI by quintile; ADR-0013 documents the
                  methodological gap (CBO premium-basis vs MEPS expenditure-basis).
 
+  Interior (non-anchor) years: ADR-0018 promotes CBO Pub 59509 from cross-validation
+                 to a model SHAPE input. The admin/commercial split between anchors is
+                 now the observed CBO annual path (basis-offset onto MEPS), not a bare
+                 cubic spline. This is Tier-A for shape but the LEVEL re-anchoring
+                 inherits the MEPS tier at the endpoints.
+
 The two scenarios (`transfer_v5`, `dickman_revised`) differ only in the
 1988 Q1 admin anchor (ADR-0005). All 2000 and 2019 anchors are identical
 across the two scenarios.
 """
+import csv
+from pathlib import Path
+
 import pandas as pd
 import numpy as np
 # scipy is lazy-imported inside build_hs / build_payer so the anchor dicts
 # can be imported without dragging scipy into module scope (some test
-# environments have a scipy/numpy ABI mismatch).
+# environments have a scipy/numpy ABI mismatch). The CBO/MEPS shape inputs are
+# read with the stdlib csv module for the same reason.
 
 ANCHOR_YEARS = [1988, 2000, 2019]
 YEARS = list(range(1988, 2020))
+
+# ---- CBO / MEPS shape inputs (ADR-0018) ------------------------------------
+_RAW = Path(__file__).resolve().parent.parent / "data" / "raw"
+_CBO_IBTT = "cbo_59509_comp_ibtt_1979_2020.csv"          # composition of income b.t.t.
+_CBO_MTT = "cbo_59509_means_tested_transfers_1979_2020.csv"  # means-tested transfers
+_MEPS_FILES = {2000: "meps_hc_sop_total_2000.csv", 2019: "meps_hc_sop_total_2019.csv"}
+
+# model group -> CBO income_group label (Pub 59509)
+CBO_GROUP = {
+    'Q1': 'lowest_quintile', 'Q2': 'second_quintile', 'Q3': 'middle_quintile',
+    'Q4': 'fourth_quintile', 'Q5': 'highest_quintile',
+    'P81_90': 'percentiles_81_90', 'P91_95': 'percentiles_91_95',
+    'P96_99': 'percentiles_96_99', 'Top1': 'top_1_percent',
+}
+
+# Extended (all-quintiles + top-1%) panel is a 2000->2019 product: the only MEPS
+# level anchor above Q3 is the single "High income" (~top-40%) bucket, which has no
+# 1988 reading. Q4 and up therefore share one level anchor (see build_payer_extended).
+EXT_YEARS = list(range(2000, 2020))
+EXT_TOP_GROUPS = ['Q4', 'Q5', 'P81_90', 'P91_95', 'P96_99', 'Top1']
 
 # Choice of 1988 anchor scenario
 ANCHOR_SCENARIO = 'dickman_revised'   # or 'transfer_v5'
@@ -163,17 +203,149 @@ def build_hs(scenario='dickman_revised'):
         out[g].index.name = 'year'
     return out
 
+# ---- CBO/MEPS shape-input loaders (stdlib csv; ADR-0018) -------------------
+
+def _pwlinear(x, xs, ys):
+    """Linear interpolation across sorted knot years xs. Clamps to the end values
+    outside [xs[0], xs[-1]] (the supported year range never needs extrapolation)."""
+    if x <= xs[0]:
+        return ys[0]
+    if x >= xs[-1]:
+        return ys[-1]
+    for i in range(len(xs) - 1):
+        if xs[i] <= x <= xs[i + 1]:
+            t = (x - xs[i]) / (xs[i + 1] - xs[i])
+            return ys[i] + t * (ys[i + 1] - ys[i])
+    return ys[-1]
+
+
+def _load_cbo():
+    """CBO Pub 59509 by (income_group, year). Returns (admin_fraction, ibtt, mtt).
+
+    admin_fraction[g, y] = (medicare + medicaid_and_chip) / (medicare + medicaid_and_chip
+    + employer_contrib_health_ins) — the CBO admin-vs-commercial split on a
+    premiums/contributions basis (CBO has no OOP; see ADR-0013/0018).
+    """
+    def _read(fname):
+        out = {}
+        with open(_RAW / fname) as f:
+            for r in csv.DictReader(f):
+                if r['household_type'] != 'all_households':
+                    continue
+                try:
+                    y = int(r['year'])
+                except (ValueError, KeyError):
+                    continue
+                out[(r['income_group'], y)] = r
+        return out
+
+    ib, mt = _read(_CBO_IBTT), _read(_CBO_MTT)
+    frac = {}
+    for (label, y), row in ib.items():
+        if (label, y) not in mt:
+            continue
+        admin = float(row['medicare']) + float(mt[(label, y)]['medicaid_and_chip'])
+        esi = float(row['employer_contrib_health_ins'])
+        if admin + esi:
+            frac[(label, y)] = admin / (admin + esi)
+    return frac, ib, mt
+
+
+def _cbo_top40_fraction(ib, mt):
+    """CBO admin-fraction for the aggregated top-40% (Q4+Q5) — the CBO counterpart of
+    the MEPS 'High income' bucket used as the shared extended-panel level anchor."""
+    out = {}
+    for y in EXT_YEARS:
+        admin = esi = 0.0
+        for label in ('fourth_quintile', 'highest_quintile'):
+            admin += float(ib[(label, y)]['medicare']) + float(mt[(label, y)]['medicaid_and_chip'])
+            esi += float(ib[(label, y)]['employer_contrib_health_ins'])
+        out[y] = admin / (admin + esi)
+    return out
+
+
+def _meps_high_income():
+    """MEPS 'High income' (~top-40%) admin-ratio and OOP share at 2000/2019, read from
+    the raw SoP CSVs. Shared LEVEL anchor for the extended top-of-distribution panel.
+    admin = Medicare+Medicaid+Other, commercial = Private (channel collapse, ADR-0013).
+    """
+    res = {}
+    for y, fn in _MEPS_FILES.items():
+        rows = {r['source_of_payment']: r for r in csv.DictReader(open(_RAW / fn))}
+        col = 'High income'
+        any_src = float(rows['Any source'][col])
+        admin = sum(float(rows[k][col]) for k in ('Medicare', 'Medicaid', 'Other'))
+        commercial = float(rows['Private'][col])
+        oop = float(rows['Out of pocket'][col])
+        res[y] = {'r': admin / (admin + commercial), 'oop': oop / any_src}
+    return res
+
+
 def build_payer(scenario='dickman_revised'):
-    """Payer mix by group, time-varying via cubic spline, renormalized to sum to 1."""
+    """Payer mix for Q1/Q2/Q3/B50, annual 1988-2019.
+
+    LEVELS from MEPS anchors (the `payer_anchors_*` dicts); the admin-vs-commercial
+    SHAPE between anchors is the observed CBO Pub 59509 annual path, re-levelled onto
+    MEPS by a piecewise-linear offset that is exact at every anchor year. OOP, which
+    CBO does not measure, stays on the MEPS-anchored cubic spline. B50 is the ADR-0013
+    pop-weighted blend 0.4·Q1 + 0.4·Q2 + 0.2·Q3 of the annual series. See ADR-0018.
+    """
     from scipy.interpolate import CubicSpline
     src = payer_anchors_dickman if scenario == 'dickman_revised' else payer_anchors_transfer_v5
+    frac, _ib, _mt = _load_cbo()
     out = {}
-    for g, channels in src.items():
+    for g in ['Q1', 'Q2', 'Q3']:
+        label = CBO_GROUP[g]
+        # offset[anchor] = MEPS target admin-ratio - CBO admin-fraction (cancels the
+        # basis gap exactly at each anchor); interior offset is piecewise-linear.
+        offset = []
+        for ai, ky in enumerate(ANCHOR_YEARS):
+            a, c = src[g]['admin'][ai], src[g]['commercial'][ai]
+            offset.append(a / (a + c) - frac[(label, ky)])
+        oop_cs = CubicSpline(ANCHOR_YEARS, src[g]['oop'])
         df = pd.DataFrame(index=YEARS, columns=['admin', 'commercial', 'oop'], dtype=float)
-        for c in ['admin', 'commercial', 'oop']:
-            cs = CubicSpline(ANCHOR_YEARS, channels[c])
-            df[c] = cs(YEARS).clip(min=0.0)
-        # Renormalize so each year sums to 1
+        for y in YEARS:
+            r = min(1.0, max(0.0, frac[(label, y)] + _pwlinear(y, ANCHOR_YEARS, offset)))
+            oop = max(0.0, float(oop_cs(y)))
+            non_oop = max(0.0, 1.0 - oop)
+            df.loc[y] = [non_oop * r, non_oop * (1.0 - r), oop]
+        df = df.div(df.sum(axis=1), axis=0)
+        df.index.name = 'year'
+        out[g] = df
+    b50 = 0.4 * out['Q1'] + 0.4 * out['Q2'] + 0.2 * out['Q3']
+    out['B50'] = b50.div(b50.sum(axis=1), axis=0)
+    out['B50'].index.name = 'year'
+    return out
+
+
+def build_payer_extended(scenario='dickman_revised'):
+    """Full distributional payer-mix panel CBO unlocks, 2000-2019.
+
+    Q1/Q2/Q3/B50: identical to build_payer (each individually MEPS-anchored).
+    Q4, Q5, P81_90, P91_95, P96_99, Top1: CBO shape, re-levelled onto a SINGLE shared
+    MEPS level anchor — the 'High income' (~top-40%) bucket, the finest MEPS resolves
+    above Q3. CBO therefore supplies both their time-path AND their inter-group spread,
+    so the spread among Q4+ is on the CBO premium/contribution basis and is NOT
+    MEPS-validated (two-axis caveat, ADR-0018). Use for the distributional gradient
+    panel, not as per-group Tier-A levels above Q3.
+    """
+    core = build_payer(scenario)
+    frac, ib, mt = _load_cbo()
+    high = _meps_high_income()
+    f_top40 = _cbo_top40_fraction(ib, mt)
+    knots = [2000, 2019]
+    offset = [high[y]['r'] - f_top40[y] for y in knots]      # shared top-40% re-level
+    oop_anchor = [high[y]['oop'] for y in knots]
+
+    out = {g: core[g].loc[EXT_YEARS].copy() for g in ('Q1', 'Q2', 'Q3', 'B50')}
+    for g in EXT_TOP_GROUPS:
+        label = CBO_GROUP[g]
+        df = pd.DataFrame(index=EXT_YEARS, columns=['admin', 'commercial', 'oop'], dtype=float)
+        for y in EXT_YEARS:
+            r = min(1.0, max(0.0, frac[(label, y)] + _pwlinear(y, knots, offset)))
+            oop = max(0.0, _pwlinear(y, knots, oop_anchor))
+            non_oop = max(0.0, 1.0 - oop)
+            df.loc[y] = [non_oop * r, non_oop * (1.0 - r), oop]
         df = df.div(df.sum(axis=1), axis=0)
         df.index.name = 'year'
         out[g] = df

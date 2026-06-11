@@ -17,6 +17,14 @@ Plus the two sanity checks listed in NEXT_SESSIONS.md Session B exit criteria:
 
   (4) MEPS 2000 anchor falls within the cubic-spline envelope between Dickman
       1988 and MEPS 2019 (sanity bound, not exact equality).
+
+Session 2 (ADR-0018) adds layer (5): CBO Pub 59509 is promoted from cross-validation
+to the payer-mix SHAPE input — it supplies the annual admin-vs-commercial time-path,
+re-levelled onto MEPS at the anchors by a piecewise-linear offset. The new
+TestCBOShapeInput locks (a) the built series still reproduces the MEPS anchors exactly
+(so the headline wedge is unchanged), (b) the CBO interior shape is actually firing,
+and (c) the extended all-quintiles + top-1% panel is well-formed. No existing verified
+value changed — the anchors are reproduced to machine precision.
 """
 import sys
 from pathlib import Path
@@ -233,4 +241,88 @@ class TestSplineEnvelope:
         # overshoot at the midpoint; this is a sanity bound, not a hard constraint).
         assert lo - 0.05 <= v00 <= hi + 0.05, (
             f"{g} {ch} 2000={v00:.3f} outside envelope [{v88:.3f}, {v19:.3f}]"
+        )
+
+
+# --- (5) CBO shape input (ADR-0018) -----------------------------------------
+
+def _meps_admin_ratio(year, g):
+    """MEPS admin/(admin+commercial) for a core group at an anchor year."""
+    s = _derive_meps_shares(year)[g]
+    return s["admin"] / (s["admin"] + s["commercial"])
+
+
+class TestCBOShapeInput:
+    """ADR-0018: build_payer now rides the observed CBO Pub 59509 annual admin-vs-
+    commercial path, MEPS-anchored. These lock the new behaviour."""
+
+    @pytest.fixture(scope="class")
+    def payer(self):
+        from shares_and_payer import build_payer
+        return build_payer("dickman_revised")
+
+    # (a) anchors reproduced exactly by the BUILT series (headline unchanged) --
+    @pytest.mark.parametrize("g", ["Q1", "Q2", "Q3"])
+    @pytest.mark.parametrize("year", [2000, 2019])
+    def test_built_series_matches_meps_at_anchors(self, payer, g, year):
+        row = payer[g].loc[year]
+        meps = _derive_meps_shares(year)[g]
+        for ch in ("admin", "commercial", "oop"):
+            assert abs(row[ch] - meps[ch]) < ANCHOR_TOL, (
+                f"{g} {ch} {year}: built {row[ch]:.4f} vs MEPS {meps[ch]:.4f} "
+                f"(CBO offset must cancel the basis gap at anchors)"
+            )
+
+    def test_built_b50_at_anchors(self, payer):
+        """B50 built series == 0.4*Q1+0.4*Q2+0.2*Q3 of the built series at anchors."""
+        for year in (2000, 2019):
+            for ch in ("admin", "commercial", "oop"):
+                blend = (0.4 * payer["Q1"].loc[year, ch] + 0.4 * payer["Q2"].loc[year, ch]
+                         + 0.2 * payer["Q3"].loc[year, ch])
+                assert abs(payer["B50"].loc[year, ch] - blend) < ANCHOR_TOL
+
+    # (b) CBO shape is firing — interior departs from a flat MEPS-only line ----
+    def test_cbo_shape_fires_in_interior(self, payer):
+        """Q3 admin-ratio in the interior must depart from the straight MEPS-only
+        2000->2019 line by >3pp (CBO shows an early-2000s commercial dip the old
+        bare spline could not). If this is ~flat, the CBO path is not wired in."""
+        df = payer["Q3"]
+        r = df["admin"] / (df["admin"] + df["commercial"])
+        r00, r19 = _meps_admin_ratio(2000, "Q3"), _meps_admin_ratio(2019, "Q3")
+        flat_2005 = r00 + (2005 - 2000) / (2019 - 2000) * (r19 - r00)
+        assert abs(r.loc[2005] - flat_2005) > 0.03, (
+            f"Q3 2005 admin-ratio {r.loc[2005]:.3f} ~= flat {flat_2005:.3f}; "
+            f"CBO shape not firing"
+        )
+
+    @pytest.mark.parametrize("g", ["Q1", "Q2", "Q3", "B50"])
+    def test_shares_sum_to_one(self, payer, g):
+        s = payer[g].sum(axis=1)
+        assert (s.sub(1.0).abs() < 1e-9).all(), f"{g} payer shares do not sum to 1"
+
+    # (c) extended all-quintiles + top-1% panel is well-formed -----------------
+    @pytest.fixture(scope="class")
+    def ext(self):
+        from shares_and_payer import build_payer_extended
+        return build_payer_extended("dickman_revised")
+
+    def test_extended_panel_has_top_groups(self, ext):
+        for g in ("Q1", "Q2", "Q3", "B50", "Q4", "Q5", "P81_90", "P91_95", "P96_99", "Top1"):
+            assert g in ext, f"extended panel missing {g}"
+            assert list(ext[g].index) == list(range(2000, 2020))
+
+    @pytest.mark.parametrize("g", ["Q4", "Q5", "Top1"])
+    def test_extended_shares_sum_to_one(self, ext, g):
+        s = ext[g].sum(axis=1)
+        assert (s.sub(1.0).abs() < 1e-9).all(), f"extended {g} shares do not sum to 1"
+
+    def test_extended_admin_gradient_declines(self, ext):
+        """Admin share of insured spend should fall as income rises (2019):
+        Q1 > Q3 > Q4. The within-top spread is CBO-basis (not MEPS-validated)."""
+        def ratio(g):
+            row = ext[g].loc[2019]
+            return row["admin"] / (row["admin"] + row["commercial"])
+        assert ratio("Q1") > ratio("Q3") > ratio("Q4"), (
+            f"gradient not monotone: Q1={ratio('Q1'):.3f} Q3={ratio('Q3'):.3f} "
+            f"Q4={ratio('Q4'):.3f}"
         )
