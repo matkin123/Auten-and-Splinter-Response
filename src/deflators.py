@@ -140,16 +140,26 @@ def compute_real_income(deflators):
     return real_pce, real_alt_df
 
 
-def index_to_base(series_or_df, base_year=1988):
-    """Index a series/dataframe to base_year = 100."""
+def index_to_base(series_or_df, base_year=2000):
+    """Index a series/dataframe to base_year = 100.
+
+    Default base 2000 per ADR-0016 (headline window 2000->2019). Pass
+    base_year=1988 for the legacy 1988-base sensitivity.
+    """
     if isinstance(series_or_df, pd.Series):
         return 100.0 * series_or_df / series_or_df.loc[base_year]
     else:
         return 100.0 * series_or_df.div(series_or_df.loc[base_year], axis=1)
 
 
-def headline_results(real_pce, real_alt, base_year=1988):
-    """Compute the headline gap at 2019 for each group, vs. base year."""
+def headline_results(real_pce, real_alt, base_year=2000):
+    """Compute the headline gap at 2019 for each group, vs. base year.
+
+    Default base 2000 per ADR-0016. The 2000 and 2019 payer-mix anchors are both
+    Tier-A (MEPS, ADR-0013); 1988 carries the Tier-B/C anchors and the framing-
+    inconsistency caveat (ANCHOR_AUDIT item 5). Pass base_year=1988 for the legacy
+    sensitivity.
+    """
     pce_indexed = index_to_base(real_pce, base_year)
     alt_indexed = index_to_base(real_alt, base_year)
 
@@ -175,10 +185,10 @@ if __name__ == '__main__':
     defl = build_deflators(alpha=0.50, anchor_scenario='dickman_revised')
     real_pce, real_alt = compute_real_income(defl)
 
-    print("\n=== Headline 1988→2019 results ===")
-    res = headline_results(real_pce, real_alt, base_year=1988)
-    print(res.to_string(index=False, float_format='%.3f'))
-
-    print("\n=== Headline 2000→2019 results ===")
+    print("\n=== Headline 2000→2019 results (ADR-0016 primary window) ===")
     res2000 = headline_results(real_pce, real_alt, base_year=2000)
     print(res2000.to_string(index=False, float_format='%.3f'))
+
+    print("\n=== Legacy 1988→2019 sensitivity (Tier-B/C 1988 anchors; ADR-0016) ===")
+    res1988 = headline_results(real_pce, real_alt, base_year=1988)
+    print(res1988.to_string(index=False, float_format='%.3f'))

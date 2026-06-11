@@ -97,8 +97,9 @@ class TestAutenSplinterExtraction:
         assert abs(_at_income().loc[2019, "B50"] - 29308) < DOLLAR_TOL
 
     def test_as_b50_real_growth(self):
-        """A&S's reported B50 real growth 1988-2019. The headline number our critique
-        starts from. If this drifts, the entire framing is off."""
+        """A&S's reported B50 real growth 1988-2019. Legacy-window reference: since
+        ADR-0016 the headline denominator is the 2000->2019 window, and this ×1.553
+        is the 1988-base legacy sensitivity. Value unchanged; still a Tier-A lock."""
         df = _at_income()
         growth = df.loc[2019, "B50"] / df.loc[1988, "B50"]
         assert abs(growth - 1.553) < 0.005   # +55.5% +/- 0.5pp
