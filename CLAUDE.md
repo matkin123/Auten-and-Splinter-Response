@@ -47,7 +47,11 @@ from A&S and PSZ camps.
 1. **No numerical claim without a citation.** Either cite a primary source (table, exhibit,
    FRED series) or flag the value as an estimate in `docs/ANCHOR_AUDIT.md`. See ADR-0011.
 2. **Methodology changes require an ADR.** New decision → new ADR. Supersede via
-   Status: Superseded and link from the new one.
+   Status: Superseded and link from the new one. **Numbering:** a new ADR's number is
+   `(highest number present in docs/decisions/ on disk) + 1` — count the directory, not
+   `git log`, because a draft can sit on disk uncommitted (e.g. ADR-0017, the reserved
+   Medicare admin fallback). Numbers are immutable once assigned; gaps are fine, never
+   renumber.
 3. **Tests must stay green.** A failing test is updated only with an ADR explaining why the
    verified value changed.
 4. **One session, one PR.** If a Claude Code session is doing more than one logical change,

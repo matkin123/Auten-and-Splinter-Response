@@ -1,170 +1,326 @@
-# Next Sessions (A, B, C)
+# Next Sessions — 2000→2019 redesign
 
-Each session = one Claude Code chat = one PR. Do not combine.
+**This file supersedes the prior Sessions A/B/C plan (completed, end-v8) and the
+stale "Current state (end-v8) → Session A/B/C" references in CLAUDE.md. Ignore those;
+this is the live roadmap, agreed 2026-06-11.**
 
-Sessions A and B can run in either order. Session C runs only after both A and B are merged.
+Each numbered session = one Claude Code chat = one PR (CLAUDE.md rule 4). Do not
+combine. Session 1 is complete (ADR-0016, committed); Session 2 is locked and ready to
+run next. Sessions 3 and 4 are
+data-exploration sessions (verdict, not code). Session 5 is a method bake-off (Fable).
+Session 6 rebuilds.
 
----
-
-## Session A — NHEA Table 21 → KFF 1989–1998 chain
-
-**Implements Open Item 1 from `archive/TRANSFER_FILE_V6.md`.**
-
-### Prerequisites
-
-- CMS NHE Table 21 (per-enrollee PHI) xlsx file at `data/raw/`. Download from
-  https://www.cms.gov/data-research/statistics-trends-and-reports/national-health-expenditure-data
-  → NHE Tables ZIP → look for *"Expenditures, Enrollment and Per Enrollee Estimates of
-  Health Insurance"*.
-
-### Resume prompt
-
-```
-Task: NEXT_SESSIONS.md → Session A (NHEA Table 21).
-Read CLAUDE.md, then docs/decisions/0009-nhea-indicator-method.md
-and docs/decisions/0012-PLACEHOLDER-nhea-implementation.md.
-Implement the benchmark-and-NHEA-indicator KFF series for 1988–1998.
-Lock the chaining-direction decision in ADR-0012 BEFORE writing code.
-
-Exit criteria below. Single commit, single PR.
-Do NOT touch payer-mix anchors (Session B). Do NOT rebuild charts (Session C).
-```
-
-### Algorithm choice to lock before coding
-
-Two options. ADR-0012 must record which is chosen and why:
-
-- **(a) Anchor at 1999=$5,791. Chain backward.** Apply NHEA YoY growth × per-segment
-  scaling. Scaling factor per benchmark segment (1998→1999, 1996→1998, 1993→1996,
-  1990→1993, 1989→1990, 1988→1989) chosen so chain hits each KFF benchmark growth rate
-  exactly. **Preferred** — anchors at the most reliable observation; avoids circularity
-  in the 1988 back-computation.
-- **(b) Anchor at 1988 (back-computed from 1989 published 18.0% growth). Chain forward.**
-  Symmetric but compounds back-computation uncertainty.
-
-### Exit criteria
-
-1. `src/kff_chain.py` implements the chosen algorithm.
-2. `docs/decisions/0012-nhea-implementation.md` written (replacing placeholder):
-   chaining direction, scaling factor logic, NHEA series used, sanity-check values.
-3. `tests/test_kff_chain.py` with assertions:
-   - `chain[1989] / chain[1988]` ∈ [1.17, 1.19]   (KFF/HIAA 18.0%)
-   - `chain[1990] / chain[1989]` ∈ [1.13, 1.15]
-   - `chain[1999]` == 5791 (exact)
-4. `docs/ANCHOR_AUDIT.md` updated: KFF 1989–1998 promoted Tier-B → Tier-A.
-5. `pytest` green.
-6. Single commit, single PR.
-
-### Out of scope
-
-- Payer-mix anchors (Session B).
-- Chart rebuilds (Session C).
-- Changes to α or any other model parameter.
+This redesign moves the project from a 1988→2019 level critique to a **2000→2019,
+21st-century, distributional** critique, and replaces the two weakest model legs
+(admin price proxy; commercial price proxy) and the two weakest inputs (payer mix;
+healthcare share) with higher-quality data where it exists — or honest exploration
+verdicts where it does not.
 
 ---
 
-## Session B — CBO 2018 DHI + MEPS HC → payer-mix anchors
+## Governing principles (read before any session)
 
-**Implements Open Item 2 from `archive/TRANSFER_FILE_V6.md`.**
+1. **Two-axis data audit (NON-NEGOTIABLE).** Score every candidate source on
+   **(1) coverage of the target concept** and **(2) quality**, *separately*. The
+   tier follows the **weaker** axis. Stellar quality on 50% of the concept is NOT
+   Tier-A/B — it is a coverage failure and must be labelled as one, in plain numbers
+   ("covers X% of spend"). This principle exists because an earlier plan tried to call
+   a hospital+physician admin index (Tier-A quality, ~51% coverage) "Tier-A/B." That
+   is dishonest. Do not repeat it.
+2. **One session, one PR.** New ADR for any methodology change (CLAUDE.md rule 2).
+3. **No numerical claim without a citation** (ADR-0011). Else flag as an estimate in
+   `docs/ANCHOR_AUDIT.md` with the correct (weaker-axis) tier.
+4. **Narrative discipline.** Get each input honest first; let the headline follow the
+   numbers. Do NOT preserve the current headline magnitude. The expected reframe: from
+   "B50 real growth overstated 10–15%, bottom hit hardest" to a **distributional
+   "middle-squeeze / commercially-exposed groups hit hardest"** claim that *refines*
+   A&S rather than refuting them. With admin-specific prices on a 2000 base, the
+   Q1/Medicaid wedge shrinks toward zero and the Q3/ESI middle becomes hardest-hit;
+   aggregate B50 magnitude shrinks. Expected and intended — do not fight it.
 
-### Prerequisites
+## Standing blockers (true as of 2026-06-11)
 
-None (CBO and MEPS are public, fetchable in-session via web_fetch).
-
-### Resume prompt
-
-```
-Task: NEXT_SESSIONS.md → Session B (CBO 2018 DHI + MEPS HC).
-Read CLAUDE.md, then docs/decisions/0003-alpha-blend-kff-toward-bea.md,
-docs/decisions/0004-dickman-1988-anchor.md, and docs/ANCHOR_AUDIT.md.
-
-Extract:
-  - CBO 2018 DHI (publication 57061), Exhibit 3 / 3-3: Q1 Medicaid/Medicare/ESI imputed
-    values. Use as 2019 anchor.
-  - AHRQ MEPS HC Source-of-Payment by Income Quintile, 2000 and 2019.
-Replace Tier-C anchors in src/shares_and_payer.py with extracted Tier-A values.
-
-Exit criteria below. Single commit, single PR.
-Do NOT rebuild charts (Session C).
-```
-
-### Extractions required
-
-1. **CBO 57061 Exhibit 3 / 3-3** — https://www.cbo.gov/publication/57061. Medicaid + Medicare
-   + ESI imputed values by quintile, 2018. Use as 2019 anchor (CBO publishes with ~2-yr lag).
-2. **AHRQ MEPS HC** — https://meps.ahrq.gov/mepsweb/. Source-of-Payment by Income Quintile,
-   2000 (for 2000 anchor) and 2019 (cross-check against CBO).
-
-### Exit criteria
-
-1. `src/shares_and_payer.py` updated with new anchors. Each value has an inline citation.
-2. `docs/decisions/0013-cbo-meps-anchors.md` written (replacing placeholder): source
-   choices, year alignment (CBO 2018 → 2019 model anchor), cross-check rationale,
-   reconciliation rule if CBO and MEPS disagree.
-3. `tests/test_payer_mix.py` with assertions:
-   - CBO 2019 vs MEPS 2019 agree within ±5pp on each Q × (Medicaid / Medicare / ESI / OOP)
-     cell.
-   - MEPS 2000 anchor falls within the cubic-spline envelope between Dickman 1988 and
-     CBO 2019 (sanity bound, not exact).
-4. `docs/ANCHOR_AUDIT.md` updated: 2019 payer-mix Tier-C → Tier-A; 2000 Tier-C → Tier-A
-   (or Tier-B if CBO/MEPS disagreement requires manual reconciliation).
-5. `pytest` green.
-6. Single commit, single PR.
-
-### Out of scope
-
-- Chart rebuilds (Session C).
-- Dickman 1988 anchor (already Tier-B; separate question, not v9).
-- KFF chain (Session A).
+- **`pytest` cannot run.** The conda env has a NumPy 2.4.4 / scipy / OpenBLAS ABI
+  break (`libopenblas.0.dylib` missing). Test-green verification is blocked until the
+  env is repaired. Repairing it touches shared state — **ask the user before doing
+  so.** scipy-free scripts (csv/math/numpy) run fine; the endpoint-only verification
+  pattern in `scripts/medicare_admin_sensitivity.py` is the workaround.
+- **Uncommitted on-disk work from the Session-H-follow-on chat.** Written to disk but
+  NOT committed (the user said do not commit): `docs/decisions/0017-medicare-admin-price-proxy.md`,
+  edits to `src/prices_real.py` (`medicare_admin_price()`), edits to `src/deflators.py`
+  (`admin_price_source=` selector), two Tier-C rows in `docs/ANCHOR_AUDIT.md`, and
+  `scripts/medicare_admin_sensitivity.py`. ADR-0017 stays unpublished/on-disk — see the
+  Session 3 fallback note for how to handle it.
 
 ---
 
-## Session C — Rebuild model + charts
+## Session 1 — Window shift to 2000→2019 (ADR-0016) — DONE (committed)
 
-**Runs only after Sessions A and B are merged.**
+**Type:** model + ADR. Smallest change; unblocks everything. Run this first.
 
-### Resume prompt
+**Goal.** Retire 1988 as the headline window; adopt 2000→2019. Data-driven on both
+sides: the 1988 payer anchor is a Tier-B estimate (Dickman Q1), there is no usable
+pre-1998 commercial-price-ratio anchor, and 1988→2000 is the segment most distorted by
+the 12-year spline gap. A 21st-century scope is fully defensible and still a strong
+claim.
 
+**Read first:** CLAUDE.md; `docs/decisions/0010-1988-base-year.md`;
+`docs/critiques/session_h_triage.md` U1 + U14 + fix-item-1 (this is the deferred
+ADR-0016 those items call for); `docs/ANCHOR_AUDIT.md` item 5 (the framing-
+inconsistency caveat that is the *reason* for the shift).
+
+**Do.** Write ADR-0016 (window shift, justified on data quality + the audit caveat).
+Re-point default `base_year` to 2000 in `deflators.py` headline reporting. Keep 1988
+runnable as a legacy sensitivity, not headline. Refresh CLAUDE.md "Headline result" to
+lead with 2000→2019. Quarantine/retire 1988-anchor regression tests **with ADR
+justification only** (CLAUDE.md rule 3).
+
+**Out of scope:** payer-mix rebuild (S2), price legs (S3/S5), hs (S4).
+
+**Resume prompt:**
 ```
-Task: NEXT_SESSIONS.md → Session C (rebuild).
-Read CLAUDE.md, docs/decisions/0010-1988-base-year.md, docs/STYLE_GUIDE.md.
-
-Run make data, then make charts. Verify headline numbers against CLAUDE.md
-"Headline result" table; expect drift; document the delta in ANCHOR_AUDIT.md.
-
-Do NOT change methodology. If a test fails, fix the test only with an ADR justification.
+Read CLAUDE.md and NEXT_SESSIONS.md. Execute Session 1 only (window shift to
+2000->2019, ADR-0016). Read docs/decisions/0010-1988-base-year.md and
+docs/critiques/session_h_triage.md (U1, U14, fix-item-1) first. Write ADR-0016,
+re-point the headline window to 2000, demote 1988 to a sensitivity, refresh the
+CLAUDE.md headline table. One logical change, one PR. Do NOT touch the price legs,
+payer mix, or hs. Note pytest is currently un-runnable (broken scipy env) — verify
+analytically / via scipy-free endpoint script and say so.
 ```
-
-### Exit criteria
-
-1. `make data` runs clean.
-2. `make charts` produces all 4 charts in `output/charts/`.
-3. `pytest` green. Any updated anchor value has an ADR justification.
-4. New section in `docs/ANCHOR_AUDIT.md`: *"Headline impact of v9 updates"* with
-   before/after wedge values for Q1, Q2, Q3, B50.
-5. **Visual sanity check on Chart 3** (5-yr MA inflation, right panel) — must show the
-   historical shape:
-   - ~14% in 1988–89
-   - trough at ~2–3% in 1995–96 (managed-care era)
-   - peak ~11% in 2002
-   - drift down to ~4% by 2019
-
-   If wrong, the KFF chain has a bug → back to Session A.
-6. Single commit, single PR.
-
-### Out of scope
-
-- No methodology changes.
-- No new ADRs (this session implements; it doesn't decide).
-- No re-extraction of any anchor.
 
 ---
 
-## After Session C
+## Session 2 — Annual CBO payer mix (own ADR) — LOCKED
 
-Model is review-ready. Suggested follow-ons (not v9):
+**Type:** model + ADR. The cleanest win; the data is already in the repo.
 
-- **α tightening** via HCCI commercial-vs-Medicare price-growth differential extraction.
-- **1987 NMES microdata** (ICPSR 6247, 6868) → upgrade Dickman 1988 anchor Tier-B → Tier-A.
-- **D6–D10 expansion** if podcast scope expands beyond B50.
-- **Draft Capitalisn't write-up** — entirely separate workstream, not a Claude Code session.
+**Goal.** Promote the annual CBO files (`data/raw/cbo_59509_comp_ibtt_1979_2020.csv`,
+`cbo_57061_…`, + `means_tested` siblings) from test-only cross-validation to **model
+input**. They carry `medicare` / `employer_contrib_health_ins` / `medicaid_and_chip`
+by quintile AND top-1%, every year 2000–2019. Replace the 3-anchor cubic-spline payer
+mix in `src/shares_and_payer.py` with the observed annual CBO **time-path/shape**,
+**level-anchored to MEPS** at 2000 and 2019.
+
+**Two-axis note.** CBO is annual + full-quintile (coverage: strong) but on a
+*premiums/contributions* basis, ~20pp off the MEPS *expenditure* basis (quality/
+concept-fit caveat). So CBO supplies the **shape**, MEPS supplies the **levels**.
+Document this explicitly.
+
+**Bonus.** This unlocks an all-deciles + top-1% panel for free.
+
+**Read first:** CLAUDE.md; `docs/decisions/0013-cbo-meps-anchors.md`;
+`tests/test_payer_mix.py` (current CBO usage, MEPS anchors, the ±20pp basis test).
+
+**Do.** Wire CBO annual into `build_payer`; MEPS-anchor at 2000/2019; new ADR recording
+the shape-vs-level split and basis caveat; update `test_payer_mix.py` verified values
+**with ADR justification**.
+
+**Out of scope:** hs (S4), price legs (S3/S5).
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md. Execute Session 2 only (annual CBO payer mix).
+Read docs/decisions/0013-cbo-meps-anchors.md and tests/test_payer_mix.py first.
+Promote the annual CBO comp_ibtt files from test-only to a model input in
+src/shares_and_payer.py: use CBO for the annual 2000-2019 SHAPE, level-anchored to
+MEPS at 2000 and 2019. Document the premiums-vs-expenditure basis (~20pp) caveat. Add
+the all-deciles + top-1% panel. New ADR. Update test_payer_mix.py only with ADR
+justification. One PR. pytest is un-runnable (broken env) — verify via scipy-free
+means and say so.
+```
+
+---
+
+## Session 3 — Admin price: DATA EXPLORATION (not index-building)
+
+**Type:** exploration + verdict. **Deliverable is a coverage map + feasibility
+verdict, NOT a number and NOT an index this session.**
+
+**Goal.** Find out whether we can build a **genuinely comprehensive** administered-
+price path. CF + IPPS market basket is Tier-A *quality* but covers only ~51% of NHE
+(hospital ~31% + physician ~20%) and is silent on the other ~49% (Rx ~9%, nursing/SNF,
+home health, dental, other professional, DME). Per the two-axis principle, a two-
+component index would be a coverage failure and must NOT be called Tier-A/B.
+
+**Most promising lead to test:** CMS publishes a **market-basket update factor for
+nearly every Medicare setting** — IPPS (inpatient), OPPS (outpatient), SNF, home
+health, hospice, ESRD, the **MEI** for physicians, **ASP** for Part B drugs. Weighted
+by Medicare spending shares, that could approach full *Medicare* coverage. Open holes
+to probe honestly: **Medicaid** (state-set fee schedules — is there any national
+index?) and the non-Medicare administered slice.
+
+**Two-axis gate (the pass/fail test):** S3 *succeeds* if it demonstrates comprehensive
+coverage at credible quality on **both** axes. It *fails informatively* if it confirms
+a meaningful share of administered spend is genuinely unobtainable as a price series —
+in which case the fallback below is what the model uses.
+
+**FALLBACK (user-specified).** If comprehensive admin coverage proves unobtainable,
+fall back to **ADR-0017, which stays on disk and unpublished as a backup**: it prices
+the admin leg as **all-payer BEA discounted by a constant differential** (called δ in
+the ADR; the user refers to it as β) —
+`admin[y] = pce_health[y]·exp((δ/100)·(2019−y))`, already wired as
+`prices_real.medicare_admin_price()` +
+`deflators.build_deflators(admin_price_source='medicare', medicare_delta_pp=…)`. Why
+it's a *good* fallback under the two-axis lens: **full coverage** (a haircut on the
+comprehensive all-payer index) with **weak identification** of the haircut size
+(Tier-C) — the opposite failure mode from a bottom-up index, and the band
+{0.3, 0.5, 0.8} honestly brackets the uncertainty rather than silently omitting half
+of spend. **Promotion rule:** S3 finds a comprehensive index → supersede ADR-0017 and
+fold the wiring into the S3 ADR. S3 fails → publish ADR-0017 as the documented Tier-C
+coverage-complete admin floor. **Do NOT commit ADR-0017 pre-emptively.**
+
+**Read first:** CLAUDE.md; this file's two-axis principle;
+`docs/decisions/0017-medicare-admin-price-proxy.md` (on disk, uncommitted);
+`docs/critiques/session_h_triage.md` U10 (BEA-as-admin-proxy critique).
+
+**Out of scope:** building the final index this session; the commercial leg (S5);
+hs (S4).
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md (esp. the two-axis data-audit principle).
+Execute Session 3: DATA EXPLORATION for a COMPREHENSIVE administered-price index. Do
+NOT build an index and do NOT assign a tier this session. Map which administered
+settings have a credible price/market-basket series (CMS IPPS, OPPS, SNF, HHA,
+hospice, ESRD, MEI for physicians, ASP for Part B drugs; Medicaid FFS), what % of NHE
+administered spend each covers, and at what quality. Produce a coverage map +
+feasibility verdict: can we cover ~all administered spend, or not? If a meaningful
+share is genuinely unobtainable, say so plainly — then the model falls back to the
+on-disk, unpublished ADR-0017 (BEA discounted by delta/beta); do not commit it
+pre-emptively. Read docs/decisions/0017-medicare-admin-price-proxy.md and
+session_h_triage.md U10.
+```
+
+---
+
+## Session 4 — Healthcare share hs[g,t]: DATA-AVAILABILITY EXPLORATION
+
+**Type:** exploration + verdict. Highest-leverage weak link (it multiplies the entire
+healthcare basket in Step 4), so it runs before the commercial-leg work.
+
+**Goal.** Find out whether we can upgrade `hs[g,t]` from 3 estimated Tier-C anchors (no
+annual observed source — the single weakest variable in the model; see
+`session_h_triage.md` U2) toward the gold standard: **observed health-share-of-
+consumption by income quintile, annual, 2000–2019.** This needs aggressive, creative
+public-data sourcing — be an expert at finding credible public data.
+
+**Candidate sources to investigate (best-first, not exhaustive):**
+- **CEX (BLS Consumer Expenditure Survey) by income quintile** — closest thing to
+  observed health-share-of-consumption by income group, annual. Prime target.
+- **MEPS** total health expenditure ÷ income/consumption by income group.
+- **CBO income + imputed health-benefit dollars** as a denominator cross-check.
+- Anything else credible the web surfaces — Aguiar–Bils (Entry 10 in the lit library)
+  is the methodological benchmark for a consumption-share-by-quintile build.
+
+**Two-axis gate:** a source covering all quintiles but only 3 years, OR all years but
+only the aggregate, **fails coverage** and must be labelled as such. The verdict:
+which source (if any) gives full quintile × annual coverage at credible quality?
+
+**Read first:** CLAUDE.md; two-axis principle; `docs/critiques/session_h_triage.md` U2;
+current `hs_anchors_*` in `src/shares_and_payer.py`; `docs/ANCHOR_AUDIT.md` (hs Tier-C
+rows).
+
+**Out of scope:** building the upgraded hs series this session if extraction is
+non-trivial (exploration first); price legs.
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md (esp. the two-axis data-audit principle). Execute
+Session 4: DATA-AVAILABILITY EXPLORATION for hs[g,t] (healthcare share of consumption
+by income quintile). hs is currently the weakest input: 3 estimated Tier-C anchors, no
+annual source. Be an expert, creative public-data scraper. Target: observed health-
+share-of-consumption by income quintile, annual 2000-2019. Investigate CEX-by-quintile
+(prime), MEPS, CBO-imputed-benefit denominators, and anything else credible. For each:
+report coverage (quintiles x years) AND quality SEPARATELY; the tier follows the weaker
+axis. Deliver a sourcing verdict: which source (if any) reaches full quintile x annual
+coverage credibly? Read session_h_triage.md U2 and the current hs anchors in
+src/shares_and_payer.py.
+```
+
+---
+
+## Session 5 — Commercial leg: METHOD BAKE-OFF (Fable model)
+
+**Type:** open-ended expert adversarial review. **No code; converge on the best method
+first.** Use the **Fable** model for this session.
+
+**Goal.** Decide how to price the commercial leg. Do NOT presume the answer is the
+RAND-style ratio OR the existing KFF×α. Run an open-ended, multi-economist adversarial
+review of **KFF×α vs RAND-style commercial-to-Medicare ratio vs a possible third
+method**, attacking each, converging on the genuinely best concept (may be none of the
+two named).
+
+**If α is retained, it must become time-varying α(t).** We have high-quality data on
+commercial-relative-to-Medicare price growth (at least in recent years) from **HCCI**,
+so a constant α leaves identification on the table. The *how* and the
+sourcing/documentation upgrade are specified in `docs/critiques/session_h_triage.md` →
+**"Recommended fix-priority order" item 3** (ADR-0015 §2 revision): name the object α
+identifies; calibrate against **HCCI as the primary anchor**, Aizcorbe-Liebman SCB
+chain as secondary; move Cooper to "consistent with"; **drop Cutler from the α
+triangulation** (category error — see U11 — it belongs in writeup limitations); and
+**reconsider the time-varying α(t) refusal in ADR-0015 §3** per the Session F deferred-
+decisions note. See also U9 and U18 for the asymmetric-bias structural attack the
+method must survive.
+
+**Scope caveats the ratio method must own if chosen:** RAND ratios are *hospital*
+prices (~31% of spend); physician ratio is much smaller (~120–140% vs hospital ~240%);
+treat as a 2000/2019 two-anchor spread instrument, not an annual series; retire α for
+the relative comparison. These coverage limits are exactly the two-axis concern — name
+them.
+
+**Read first:** CLAUDE.md; `docs/decisions/0003-alpha-blend-kff-toward-bea.md`;
+`docs/decisions/0015-alpha-literature-justification.md`;
+`docs/critiques/session_h_triage.md` U8, U9, U11, U18 + fix-item-3;
+`docs/critiques/literature_library.md`.
+
+**Out of scope:** implementing the chosen method (a follow-on build session once the
+bake-off converges).
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md. Execute Session 5: an open-ended, expert, multi-
+economist BAKE-OFF of the commercial price leg — KFF x alpha vs a RAND-style
+commercial-to-Medicare ratio vs a possible third method. Use the Fable model. Attack
+each method from multiple economist personas; converge on the best concept (may be
+none of the two named). If alpha is retained it MUST become time-varying alpha(t)
+using HCCI commercial-vs-Medicare price-growth data — follow
+docs/critiques/session_h_triage.md "Recommended fix-priority order" item 3 (ADR-0015
+§2 revision: HCCI primary, drop Cutler, reconsider alpha(t)) and read U8/U9/U11/U18.
+No code this session — converge on method first. Read ADR-0003, ADR-0015, and the
+literature library.
+```
+
+---
+
+## Session 6 — Rebuild + reframed narrative
+
+**Type:** build + narrative. Runs after the legs/inputs from S1–S5 are settled.
+
+**Goal.** Re-run the model with the upgraded inputs, regenerate diagnostic charts, and
+write the reframed **"middle-squeeze / commercially-exposed hardest-hit"** narrative
+honestly (per the narrative-discipline principle). Document the headline delta vs the
+old end-v8 table in `docs/ANCHOR_AUDIT.md`.
+
+**Read first:** CLAUDE.md; `docs/STYLE_GUIDE.md`; all ADRs written in S1–S5.
+
+**Resume prompt:**
+```
+Read CLAUDE.md, NEXT_SESSIONS.md, docs/STYLE_GUIDE.md, and every ADR written in
+Sessions 1-5. Execute Session 6: rebuild the model with the upgraded inputs,
+regenerate charts, and write the reframed distributional narrative (middle-squeeze /
+commercially-exposed groups hardest-hit on a 2000-2019 base). Do not preserve the old
+headline magnitude — follow the numbers. Document the before/after delta in
+ANCHOR_AUDIT.md. One PR.
+```
+
+---
+
+## ADR ledger for this block
+
+- **ADR-0016** — window shift to 2000→2019 (Session 1).
+- **ADR-00xx** — annual CBO payer mix, MEPS-anchored (Session 2).
+- **ADR-0017** — Medicare BEA-discount admin fallback. ON DISK, UNPUBLISHED. Publish
+  only if Session 3's comprehensive-admin exploration fails; supersede if it succeeds.
+- **ADR-00xx** — comprehensive admin-price index (Session 3, only if feasible).
+- **ADR-00xx** — hs[g,t] upgrade (Session 4, only if a source is found).
+- **ADR-0015 §2 revision** + new commercial-leg ADR (Session 5, after the bake-off).
