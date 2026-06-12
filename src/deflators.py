@@ -40,14 +40,31 @@ import shares_and_payer as SP
 from paths import PCE_DEFLATOR_CSV, INCOME_AT_CSV
 
 
-def build_deflators(alpha=0.50, anchor_scenario='dickman_revised', verbose=True):
+def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
+                    admin_price_source='bea', medicare_delta_pp=0.25, verbose=True):
     """Construct alt-deflator series for all groups for a given α and anchor scenario.
 
+    admin_price_source : {'bea', 'medicare'}
+        Price proxy for the *administered* (Medicare/Medicaid) leg of each group's
+        healthcare basket (Step 3 GHI only).
+          'bea'      — BEA PCE-Healthcare all-payer index (baseline; ADR-0017
+                       keeps this as the headline).
+          'medicare' — BEA discounted by `medicare_delta_pp` pp/yr (slower
+                       Medicare-specific path; reported sensitivity, ADR-0017).
+        The ex-health decomposition (Step 1) ALWAYS uses BEA PCE-Health: it is a
+        national-accounts identity (PCE-total minus PCE-health), independent of
+        the group admin proxy choice.
+    medicare_delta_pp : float
+        Medicare-vs-BEA growth differential (pp/yr), used only when
+        admin_price_source='medicare'. 0.25 is the primary-series Medicare
+        estimate (ADR-0017, scripts/medicare_delta_primary.py); 0.5 / 0.8 are
+        upper Medicaid-discount sensitivities.
+
     Returns:
-        dict with keys 'pce', 'pce_ex_health', 'commercial_price',
+        dict with keys 'pce', 'pce_ex_health', 'commercial_price', 'admin_price',
                        'ghi' (dict by group), 'alt' (dict by group),
                        'hs' (dict by group), 'payer' (dict by group),
-                       'alpha', 'scenario'
+                       'alpha', 'scenario', 'admin_price_source'
     """
     # ---- Load price series ----
     pce_csv = pd.read_csv(PCE_DEFLATOR_CSV, index_col='year')
@@ -56,6 +73,14 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised', verbose=True)
     cpi_med = P.cpi_med
     commercial_nominal = P.commercial_nominal
     s_health = P.s_health_aggregate
+
+    # ---- Administered-leg price proxy (Step 3 only; Step 1 stays BEA) ----
+    if admin_price_source == 'medicare':
+        admin_price = P.medicare_admin_price(medicare_delta_pp)
+    elif admin_price_source == 'bea':
+        admin_price = pce_health
+    else:
+        raise ValueError(f"admin_price_source must be 'bea' or 'medicare', got {admin_price_source!r}")
 
     # ---- Build time-varying weights ----
     hs = SP.build_hs(anchor_scenario)
@@ -77,7 +102,7 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised', verbose=True)
     ghi = {}
     for g in ['Q1', 'Q2', 'Q3']:
         log_ghi = (
-            payer[g]['admin']      * np.log(pce_health) +
+            payer[g]['admin']      * np.log(admin_price) +
             payer[g]['commercial'] * np.log(commercial_price) +
             payer[g]['oop']        * np.log(cpi_med)
         )
@@ -89,7 +114,7 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised', verbose=True)
     # internally and never shown. For deflator purposes, B50's GHI is built from
     # B50's own payer-mix anchors directly (consistent with transfer file V5).
     log_ghi_b50 = (
-        payer['B50']['admin']      * np.log(pce_health) +
+        payer['B50']['admin']      * np.log(admin_price) +
         payer['B50']['commercial'] * np.log(commercial_price) +
         payer['B50']['oop']        * np.log(cpi_med)
     )
@@ -104,9 +129,14 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised', verbose=True)
         alt[g].name = f'alt_{g}'
 
     if verbose:
-        print(f"\n=== Deflators built (α={alpha}, scenario={anchor_scenario}) ===")
+        print(f"\n=== Deflators built (α={alpha}, scenario={anchor_scenario}, "
+              f"admin={admin_price_source}"
+              + (f" δ={medicare_delta_pp}pp" if admin_price_source == 'medicare' else "")
+              + ") ===")
         print(f"PCE[1988]              = {pce.loc[1988]:.4f}  (expect 53.0845)")
         print(f"pce_ex_health[1988]    = {pce_ex_health.loc[1988]:.4f}")
+        print(f"admin_price[1988]      = {admin_price.loc[1988]:.4f}  "
+              f"(×{100/admin_price.loc[1988]:.3f} to 2019)")
         print(f"commercial_price[1988] = {commercial_price.loc[1988]:.4f}")
         print(f"\nalt[g, 1988] (model says all should be near pce[1988]=53.08 but tilted up):")
         for g in ['Q1', 'Q2', 'Q3', 'B50']:
@@ -114,11 +144,13 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised', verbose=True)
 
     return dict(
         pce=pce, pce_ex_health=pce_ex_health, pce_health=pce_health,
+        admin_price=admin_price,
         cpi_med=cpi_med, commercial_nominal=commercial_nominal,
         commercial_price=commercial_price,
         ghi=ghi, alt=alt, hs=hs, payer=payer,
         s_health=s_health,
         alpha=alpha, scenario=anchor_scenario,
+        admin_price_source=admin_price_source,
     )
 
 

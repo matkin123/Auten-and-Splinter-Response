@@ -80,6 +80,8 @@ methodology-matched 1988 anchor (item 5 below).
 | --- | --- | --- |
 | α = 0.5 (baseline commercial-vs-administered blend) | Literature-anchored midpoint per ADR-0015. Triangulates HCCI 2014–2023 annual reports (~0.7 for 2010s), Sheiner-Malinovskaya 2016 / Hall-Jones 2007 (~0.6–0.7), Cooper-Craig-Gaynor-Van Reenen 2019 (existence of the price gap), and Cutler-McClellan 2001 / Cutler-Rosen-Vijan 2006 quality-adjustment lower bound. Reclassified from Tier-C to Tier-B in Session F follow-on. | **B** |
 | α range {0, 0.3, 0.5, 0.7, 1.0} for sensitivity | Spans plausible literature range | **B** |
+| Medicare-admin differential δ = 0.25 pp/yr central (admin leg = BEA PCE-Health discounted; ADR-0017) | **Reported sensitivity only — BEA δ=0 remains the headline.** The **Medicare half is now computed from primary series** (Session 3-B): CMS actual market-basket updates (IPPS/OPPS/SNF/HHA) + actual PFS conversion factor, NHE-weighted, run ~0.25 pp/yr below BEA PCE-Health 2000→2019 (`scripts/medicare_delta_primary.py`) — a lower bound (update factors ≤ realized). Tier-C is binding on the **Medicaid half**: no national annual Medicaid price series exists for 2000→2019, so its growth differential is unidentified. Part D (~14% of 2019 Medicare PHC) excluded as non-administered. | **C** |
+| δ band {0.25, 0.5, 0.8} pp/yr for sensitivity | 0.25 = primary-series Medicare (Medicaid tracks Medicare); 0.5 / 0.8 = larger Medicaid-discount scenarios the absent Medicaid price series cannot rule out | **C** |
 
 ## What this means for credibility
 

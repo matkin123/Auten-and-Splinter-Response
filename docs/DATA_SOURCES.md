@@ -79,6 +79,35 @@ pce[yr] = 100 * (col23_at_2019) / (col23_at_yr)
   - URL: https://www.cms.gov/data-research/statistics-trends-and-reports/national-health-expenditure-data
   - File path (post-download): `data/raw/Table_21_*.xlsx`
 
+## Administered-price series (ADR-0017, δ_Medicare; Session 3-B)
+
+Used by `scripts/medicare_delta_primary.py` to compute the primary-series Medicare
+administered differential δ_Medicare ≈ 0.25 pp/yr vs BEA PCE-Health, 2000→2019.
+See `docs/ADMIN_PRICE_COVERAGE.md` §5–§6 for the recipe and the full coverage map.
+
+- **CMS "Actual Regulation Market Basket Updates"** — final-rule payment updates by
+  Medicare setting and year (IPPS, OPPS, SNF, HHA, IRF/LTCH/IPF, ESRD, MEI, FQHC).
+  Tier-A quality, ~85% of 2019 Medicare PHC coverage; Medicaid uncovered.
+  - URL: https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-program-rates-statistics/market-basket-data
+    (file `actual-regulation-market-basket-updates.zip`)
+  - File paths: `data/raw/actual-regulation-market-basket-updates.zip`,
+    extracted to `data/raw/mbu_extract/Summary Web Table -- Actual (YYYYQq).csv`.
+  - Convention: raw "Market Basket Update" pre-FY2012; "Market Basket Update less
+    Productivity Adjustment" from FY2012 (ACA §3401); documented forecast-error
+    finals folded in. HHA productivity adjustment begins CY2015.
+- **AMA, *History of the Medicare Conversion Factor Under the SGR*** — actual PFS
+  conversion-factor (CF) updates, the administered physician price (Table 10-3 +
+  narrative). NOT the MEI (input-cost index).
+  - URL: https://www.ama-assn.org/system/files/history-of-medicare-conversion-factor-under-the-sgr.pdf
+  - File path: `data/raw/ama_medicare_conversion_factor_history.pdf`
+- **CMS NHE2024** (National Health Expenditures by type of service and source of
+  funds, CY 1960–2024) — Medicare/Medicaid PHC-by-setting weights.
+  - URL: https://www.cms.gov/data-research/statistics-trends-and-reports/national-health-expenditure-data/historical
+  - Setting weights extracted in `docs/ADMIN_PRICE_COVERAGE.md` §1 (file not
+    re-stored; the ~$M-by-setting table is transcribed in the coverage doc).
+- **BEA PCE-Health** comparison series: `data/raw/pce_health_raw.csv` (FRED
+  `DHLCRG3A086NBEA`), the all-payer index δ_Medicare is measured against.
+
 ## Literature counterweights (used in ADRs, not in model directly)
 
 - HCCI annual *Health Care Cost and Utilization Reports* — α upper bound

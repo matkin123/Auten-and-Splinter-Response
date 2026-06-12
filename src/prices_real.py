@@ -25,6 +25,7 @@ SOURCES:
                       broader concept (CBO market income definition).
 """
 
+import numpy as np
 import pandas as pd
 from pathlib import Path
 
@@ -116,6 +117,48 @@ _pce_total_nom = pd.Series({
 s_health_aggregate = _pce_health_nom / _pce_total_nom
 s_health_aggregate.name = 's_health_aggregate'
 s_health_aggregate.index.name = 'year'
+
+
+# ============================================================
+# 5) Medicare-specific administered price path (ADR-0017, Tier-C)
+# ============================================================
+def medicare_admin_price(delta_pp=0.25):
+    """BEA PCE-Healthcare discounted by a constant differential `delta_pp` (pp/yr).
+
+    BEA PCE-Healthcare (`pce_health`) is an ALL-PAYER index: it embeds commercial
+    prices and therefore overstates the growth of genuinely *administered*
+    (Medicare/Medicaid fee-schedule) prices. A Medicare-specific price index grew
+    SLOWER over the window — ACA hospital productivity adjustment, near-flat
+    physician conversion factor (SGR/MACRA statutory updates), hospital
+    market-basket net of productivity. This returns the BEA path discounted by a
+    constant differential, holding 2019 anchored at 100:
+
+        medicare_admin[y] = pce_health[y] * exp((delta_pp / 100) * (2019 - y))
+
+    `delta_pp = 0.0` reproduces the BEA all-payer path exactly.
+
+    Tier-C. The Medicare portion of `delta_pp` is now COMPUTED from primary
+    series (Session 3-B): a 2000->2019 Medicare administered composite built from
+    CMS actual market-basket updates (IPPS/OPPS/SNF/HHA) + the actual PFS
+    conversion-factor path, weighted by NHE Medicare-by-setting shares, runs
+    ~0.25 pp/yr below BEA PCE-Health (scripts/medicare_delta_primary.py; ADR-0017).
+    That is a LOWER bound on the realized gap (update factors <= realized price
+    growth). The Medicaid portion stays bracketed — no national annual Medicaid
+    price series exists for 2000->2019 (ADMIN_PRICE_COVERAGE.md) — so the combined
+    admin-leg differential is reported over a band:
+      - delta_pp = 0.25 : primary-series Medicare estimate, Medicaid assumed to
+        track Medicare (best-identified scenario; the default).
+      - delta_pp = 0.5 / 0.8 : upper sensitivities the absent Medicaid price
+        series cannot rule out (progressively larger Medicaid-specific discount).
+    Headline stays BEA (delta=0); Medicare is a named sensitivity.
+
+    Returns a pandas Series indexed 1988-2019, 2019 = 100.
+    """
+    factor = np.exp((delta_pp / 100.0) * (2019 - pce_health.index.to_numpy()))
+    out = pce_health * factor
+    out.name = f'medicare_admin_price_d{delta_pp}'
+    out.index.name = 'year'
+    return out
 
 
 def verify():
