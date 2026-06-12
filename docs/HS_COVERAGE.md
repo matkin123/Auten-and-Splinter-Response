@@ -141,15 +141,21 @@ Consequences:
 
 ## 5. Recommended build recipe (input to the Session 4-B build session)
 
-1. **Manual download required** (BLS bot-blocks scripted access): from
-   https://www.bls.gov/cex/pce-ce-distributions.htm pull the distributional PCE
-   results xlsx (PCE shares by decile of equivalized total expenditure, 2000–2023,
-   category detail) and the methods/supplementary-results documentation. Place in
-   `data/raw/` (gitignored), register URLs in `docs/DATA_SOURCES.md`.
-2. **Health category = services + drug categories.** The stacked "Health Care
-   Services" presentation excludes pharmaceuticals (nondurables); sum the published
-   health service categories + pharmaceuticals/medical goods to PCE-health scope.
-   Verify the sum against NIPA Table 2.4.5 health lines.
+1. **Manual download — DONE (2026-06-12).** `distributional-pce-2000-2023.xlsx`
+   (March 2025 version, NIPA vintage 2024-09-26) downloaded by the user from
+   https://www.bls.gov/cex/pce-ce-distributions.htm and placed in `data/raw/`
+   (gitignored; BLS bot-blocks scripted access — re-download is manual). Contents
+   verified: `table1data` = NIPA 2.3.5 categories (lines 1–22, 30) × decile of
+   equivalized PCE × year 2000–2023; decile columns are shares of the category's
+   national total (rows sum to 1); `Total` column is national $B and matches NIPA
+   (PCE 2000 = 6,767; health-care services 2019 = 2,472). Also: Table 2 inequality
+   metrics, Table 3 decile PCE price indexes (2017=100).
+2. **Health category = line 16 "Health care" (SERVICES ONLY) — drugs are NOT
+   separable.** Verified against the file: pharmaceuticals sit inside line 12
+   "Other nondurable goods" with no health split at the published 2.3.5 level. The
+   usable object is therefore the health-*services* share; document the drug
+   exclusion (~12% of PCE health) as a named coverage limit of the shape input —
+   do not approximate a drug allocation from non-health-specific nondurables.
 3. **Decile→group mapping.** Map expenditure deciles to Q1/Q2/Q3/B50 the way the
    model's income groups are built (Q1 = deciles 1–2, etc.), with the ranking-basis
    caveat stated at every use. Do NOT relabel expenditure quantiles as income
@@ -166,6 +172,19 @@ Consequences:
    2000 levels against CBO-2000-based hand-derivation (the method already used for
    the 2019 Q3 anchor); and B50 aggregation weights should be rebuilt from the
    decile detail rather than inherited.
+
+   **Post-download finding (2026-06-12) that sharpens the Q3 question:** the
+   observed expenditure-ranked health-services shares 2000→2019 are Q1 (D1–2)
+   16.8→24.4% (+7.6pp), Q2 (D3–4) 19.3→24.2% (+4.9pp), Q3 (D5–6) 17.3→20.6%
+   (+3.3pp), B50 (D1–5) 18.2→23.6% (+5.4pp); the Q1 path jumps 19.7→22.1% across
+   2014–15, consistent with the ACA Medicaid expansion. Q1/Q2/B50 *trends*
+   corroborate the current income-ranked anchors (+6.7/+5.2/+6.5pp). **Q3
+   conflicts in sign:** the model's anchors have Q3 *falling* 18.0→16.5% while
+   the observed share *rises* +3.3pp. Ranking basis explains level differences
+   but a sign-opposite trend puts the Tier-B `hs[Q3,2019]=16.5%` hand-derived
+   anchor (and/or the Tier-C 2000 midpoint) in question. The build session must
+   resolve this before applying the shape — a shape forced through sign-opposite
+   anchors would manufacture exactly the kind of artifact U2 complains about.
 6. **Sensitivity to retain:** spline vs linear vs prototype-shape comparison (the U2
    robustness table), and a no-offset (raw prototype levels) line shown as a
    diagnostic only.

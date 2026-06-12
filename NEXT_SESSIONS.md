@@ -440,10 +440,11 @@ src/shares_and_payer.py.
 
 **Type:** model + ADR. The consequence of the Session 4 verdict.
 
-**Prerequisite (user, manual):** BLS bot-blocks scripted access. Download from
-https://www.bls.gov/cex/pce-ce-distributions.htm the distributional-PCE results xlsx
-(PCE shares by decile of equivalized total expenditure, 2000–2023, category detail)
-plus the methods/supplementary documentation, into `data/raw/` (gitignored).
+**Prerequisite — CLEARED (2026-06-12):** the user manually downloaded
+`distributional-pce-2000-2023.xlsx` (March 2025 version); it sits in `data/raw/`
+(gitignored). Contents verified — see `docs/HS_COVERAGE.md` §5 items 1–2: health
+care is line 16 (services only; drugs NOT separable), decile columns are
+shares-of-category-total, `Total` column is national $B matching NIPA.
 
 **Goal.** Execute `docs/HS_COVERAGE.md` §5: sum the published health service + drug
 categories to PCE-health scope (verify against NIPA 2.4.5); map expenditure deciles to
@@ -466,19 +467,23 @@ only with citation.
 
 **Resume prompt:**
 ```
-Read CLAUDE.md and NEXT_SESSIONS.md, then docs/HS_COVERAGE.md fully (esp. §5 recipe).
-Execute Session 4-B only: upgrade hs[g,t] from the 3-anchor cubic spline to the
-BLS-BEA distributional-PCE annual SHAPE (2000-2019), level-anchored at the existing
-income-ranked 2000/2019 anchors so anchor-year values and the headline wedge are
-byte-for-byte unchanged. The user must first manually download the distributional PCE
-xlsx from https://www.bls.gov/cex/pce-ce-distributions.htm into data/raw/ (BLS blocks
-bots) -- if absent, stop and ask. Health concept = services + pharma categories,
-verified against NIPA 2.4.5. Map expenditure deciles to Q1/Q2/Q3/B50; never relabel
-expenditure quantiles as income quantiles -- state the ranking-basis caveat wherever
-used. New ADR (highest on disk + 1), DATA_SOURCES + ANCHOR_AUDIT registration (Tier-B
-shape rows), U2 spline-vs-linear-vs-observed robustness diagnostic. Keep the 1988
-legacy window untouched. pytest is un-runnable (NumPy ABI break) -- verify scipy-free
-via an endpoint script and say so. Never git add -A; add files by name. One PR.
+Read CLAUDE.md and NEXT_SESSIONS.md, then docs/HS_COVERAGE.md fully (esp. §5 recipe
+items 1-2 and the post-download finding in item 5). Execute Session 4-B only: upgrade
+hs[g,t] from the 3-anchor cubic spline to the BLS-BEA distributional-PCE annual SHAPE
+(2000-2019), level-anchored at the income-ranked 2000/2019 anchors. The source file
+data/raw/distributional-pce-2000-2023.xlsx is already downloaded and verified
+(table1data sheet; health = line 16, SERVICES ONLY -- drugs not separable, document
+that exclusion; decile columns are shares of category total; Total column is national
+$B). FIRST resolve the Q3 anchor conflict (HS_COVERAGE.md §5 item 5): observed Q3
+share RISES +3.3pp 2000->2019 while the model's Q3 anchors FALL 18.0->16.5 -- decide
+with citations whether the Tier-B hs[Q3,2019] and Tier-C hs[Q3,2000] anchors survive
+before forcing a shape through them; do not manufacture a U2-style artifact. Then map
+expenditure deciles to Q1(D1-2)/Q2(D3-4)/Q3(D5-6)/B50(D1-5); never relabel expenditure
+quantiles as income quantiles -- state the ranking-basis caveat wherever used. New ADR
+(highest on disk + 1), DATA_SOURCES + ANCHOR_AUDIT registration (Tier-B shape rows),
+U2 spline-vs-linear-vs-observed robustness diagnostic. Keep the 1988 legacy window
+untouched. pytest is un-runnable (NumPy ABI break) -- verify scipy-free via an
+endpoint script and say so. Never git add -A; add files by name. One PR.
 ```
 
 ---
