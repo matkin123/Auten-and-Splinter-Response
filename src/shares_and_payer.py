@@ -61,6 +61,14 @@ _CBO_IBTT = "cbo_59509_comp_ibtt_1979_2020.csv"          # composition of income
 _CBO_MTT = "cbo_59509_means_tested_transfers_1979_2020.csv"  # means-tested transfers
 _MEPS_FILES = {2000: "meps_hc_sop_total_2000.csv", 2019: "meps_hc_sop_total_2019.csv"}
 
+# model group -> MEPS poverty-status column(s) (ADR-0013 POVCAT->quintile mapping).
+# Q1 = pop-weighted (Negative or poor + Near-poor); Q2 = Low income; Q3 = Middle income.
+MEPS_GROUP_COLS = {
+    'Q1': ['Negative or poor', 'Near-poor'],
+    'Q2': ['Low income'],
+    'Q3': ['Middle income'],
+}
+
 # model group -> CBO income_group label (Pub 59509)
 CBO_GROUP = {
     'Q1': 'lowest_quintile', 'Q2': 'second_quintile', 'Q3': 'middle_quintile',
@@ -279,6 +287,63 @@ def _meps_high_income():
         oop = float(rows['Out of pocket'][col])
         res[y] = {'r': admin / (admin + commercial), 'oop': oop / any_src}
     return res
+
+
+def _meps_admin_subshares():
+    """Within-admin Medicare/Medicaid/Other sub-shares per group at 2000 and 2019.
+
+    The model's admin leg is `admin = Medicare + Medicaid + Other` (channel collapse,
+    ADR-0013). This splits that fraction into its three components, observed from MEPS
+    HC source-of-payment dollars. Returns {year: {g: (w_medicare, w_medicaid, w_other)}}
+    where the three sum to 1 (the composition *of* the admin fraction, not of total
+    spend). Tier-A quality (same MEPS SoP source as the payer-mix levels), observed at
+    exactly the two anchor years that define the 2000->2019 wedge. See ADR-0019.
+    """
+    res = {}
+    for y, fn in _MEPS_FILES.items():
+        rows = {r['source_of_payment']: r for r in csv.DictReader(open(_RAW / fn))}
+        res[y] = {}
+        for g, cols in MEPS_GROUP_COLS.items():
+            med = sum(float(rows['Medicare'][c]) for c in cols)
+            mcd = sum(float(rows['Medicaid'][c]) for c in cols)
+            oth = sum(float(rows['Other'][c]) for c in cols)
+            tot = med + mcd + oth
+            res[y][g] = (med / tot, mcd / tot, oth / tot)
+    return res
+
+
+def admin_subshares(scenario='dickman_revised'):
+    """Window-averaged (2000/2019) within-admin sub-shares per group (ADR-0019).
+
+    Returns {g: (w_medicare, w_medicaid, w_other)} for g in Q1/Q2/Q3/B50, summing to 1.
+    These weight the group-specific blended administered-price differential
+    `delta_g = w_medicare*delta_Medicare + w_medicaid*delta_Medicaid + w_other*delta_Medicare`
+    (the small "Other" admin slice is treated as Medicare-like; flagged in ADR-0019).
+
+    The constant-over-window treatment (a single delta_g per group) mirrors ADR-0017's
+    constant-delta framing, so the sub-shares are collapsed to their 2000/2019 mean. The
+    sub-shares move little across the window (Q1 Medicaid 0.45->0.47, Q3 Medicaid
+    0.12->0.19) and the 2000->2019 wedge is endpoint-exact regardless. B50 uses the
+    admin-dollar-weighted blend of Q1/Q2/Q3 (pop weights 0.4/0.4/0.2 x each group's
+    admin fraction), consistent with the build_payer B50 aggregation.
+    """
+    sub = _meps_admin_subshares()
+    src = payer_anchors_dickman if scenario == 'dickman_revised' else payer_anchors_transfer_v5
+    out = {}
+    for g in ['Q1', 'Q2', 'Q3']:
+        s00, s19 = sub[2000][g], sub[2019][g]
+        out[g] = tuple((a + b) / 2.0 for a, b in zip(s00, s19))
+    # B50: weight each group by pop_weight * window-avg admin fraction (renormalized).
+    pw = {'Q1': 0.4, 'Q2': 0.4, 'Q3': 0.2}
+    afrac = {}
+    for g in ['Q1', 'Q2', 'Q3']:
+        a00 = src[g]['admin'][1] / (src[g]['admin'][1] + src[g]['commercial'][1] + src[g]['oop'][1])
+        a19 = src[g]['admin'][2] / (src[g]['admin'][2] + src[g]['commercial'][2] + src[g]['oop'][2])
+        afrac[g] = (a00 + a19) / 2.0
+    wsum = sum(pw[g] * afrac[g] for g in ['Q1', 'Q2', 'Q3'])
+    b50 = [sum(pw[g] * afrac[g] * out[g][k] for g in ['Q1', 'Q2', 'Q3']) / wsum for k in range(3)]
+    out['B50'] = tuple(b50)
+    return out
 
 
 def build_payer(scenario='dickman_revised'):

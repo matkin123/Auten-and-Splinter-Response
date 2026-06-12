@@ -73,6 +73,7 @@ methodology-matched 1988 anchor (item 5 below).
 | 2000 B50 payer-mix anchor | **A** | Pop-weighted aggregate `0.4·Q1 + 0.4·Q2 + 0.2·Q3` from the Tier-A Q1/Q2/Q3 anchors above. ADR-0013. |
 | 2019 payer-mix anchors (Q1/Q2/Q3) | **A** | MEPS HC Source-of-Payment by Poverty Status, 2019 (`data/raw/meps_hc_sop_total_2019.csv`). Same mapping as 2000. Cross-validated against CBO Pub 59509 Tables 5/6 imputed Medicaid+Medicare+ESI values by quintile (`data/raw/cbo_59509_*.csv`); the CBO ↔ MEPS gap on admin:commercial is methodological — CBO measures premiums-in, MEPS measures payments-out — and bounded at ≤20pp, documented in ADR-0013. |
 | 2019 B50 payer-mix anchor | **A** | Pop-weighted aggregate from the Tier-A Q1/Q2/Q3 anchors above. ADR-0013. |
+| Admin sub-shares (Medicare / Medicaid / Other) by group, 2000 & 2019 (ADR-0019) | **A** | Within-admin split observed from MEPS HC Source-of-Payment (`data/raw/meps_hc_sop_total_{2000,2019}.csv`), same source as the payer-mix levels. `SP.admin_subshares`. Window-mean per group: Q1 0.424/0.458/0.118, Q2 0.573/0.284/0.144, Q3 0.616/0.154/0.230, B50 0.505/0.353/0.142. Observed at exactly the two anchor years defining the 2000→2019 wedge; constant-over-window collapse is the modeling simplification (sub-shares move little). These weight the group-specific blended δ_g. |
 
 ### Model parameters
 
@@ -82,6 +83,7 @@ methodology-matched 1988 anchor (item 5 below).
 | α range {0, 0.3, 0.5, 0.7, 1.0} for sensitivity | Spans plausible literature range | **B** |
 | Medicare-admin differential δ = 0.25 pp/yr central (admin leg = BEA PCE-Health discounted; ADR-0017) | **Reported sensitivity only — BEA δ=0 remains the headline.** The **Medicare half is now computed from primary series** (Session 3-B): CMS actual market-basket updates (IPPS/OPPS/SNF/HHA) + actual PFS conversion factor, NHE-weighted, run ~0.25 pp/yr below BEA PCE-Health 2000→2019 (`scripts/medicare_delta_primary.py`) — a lower bound (update factors ≤ realized). Tier-C is binding on the **Medicaid half**: no national annual Medicaid price series exists for 2000→2019, so its growth differential is unidentified. Part D (~14% of 2019 Medicare PHC) excluded as non-administered. | **C** |
 | δ band {0.25, 0.5, 0.8} pp/yr for sensitivity | 0.25 = primary-series Medicare (Medicaid tracks Medicare); 0.5 / 0.8 = larger Medicaid-discount scenarios the absent Medicaid price series cannot rule out | **C** |
+| Group-specific blended δ_g = w_med·0.25 + w_mcd·δ_Medicaid + w_oth·0.25 (ADR-0019) | **Additive sensitivity knob; default headline unchanged (BEA δ=0; parity δ_Medicaid=0.25 reproduces ADR-0017).** δ_Medicare = 0.25 fixed (Tier-C, but Medicare half primary-series); δ_Medicaid is the **unidentified swept knob** (no national annual Medicaid price series; ADMIN_PRICE_COVERAGE.md §3). Sweep finding: on the 2000 base a larger δ_Medicaid *shrinks* the Medicaid-heavy Q1 wedge and widens the Q3/ESI middle-squeeze — Q1 never overtakes Q3 in [0.25, 0.8]. "Other" treated as Medicare-like. | **C** |
 
 ## What this means for credibility
 

@@ -255,7 +255,20 @@ Never git add -A; add files by name.
 
 ---
 
-## Session 3-C — Group-specific blended δ: does Q1 reopen as hardest-hit?
+## Session 3-C — Group-specific blended δ: does Q1 reopen as hardest-hit? — DONE (2026-06-12, ADR-0019)
+
+**Outcome.** **No — and the hypothesis sign was backwards.** Built the group-specific
+blend `δ_g = w_med·0.25 + w_mcd·δ_Medicaid + w_oth·0.25` with MEPS-observed admin
+sub-shares (Q1 Medicaid 0.458 vs Q3 0.154) and swept δ_Medicaid 0.25→0.8. On the 2000
+headline base Q1's wedge *falls* (2.11→1.03) and the Q1−Q3 spread grows *more* negative
+(−0.33→−1.28pp): a larger Medicaid discount means Medicaid prices grew even slower, so
+the Medicaid-heavy basket inflated less and A&S overstated Q1 *less* → smaller wedge.
+Q1 never overtakes Q3 in [0.25, 0.8]; Q1 could only reopen under δ_Medicaid < δ_Medicare,
+which the institutions rule out. So the plausible institutional case (δ_Medicaid ≥
+δ_Medicare) **reinforces** the Q3/ESI middle-squeeze rather than reopening bottom-hardest.
+Default headline byte-for-byte unchanged (BEA; parity reproduces ADR-0017). Verified
+scipy-free by `scripts/blended_admin_sensitivity.py` (pytest/matplotlib still blocked by
+the NumPy ABI break). Chart renderer `src/blended_delta_chart.py` pending env repair.
 
 **Type:** model + ADR. Tests whether the cross-group spread that collapsed under the
 window shift re-emerges once Medicaid is allowed its own administered-price differential.
@@ -492,8 +505,9 @@ ANCHOR_AUDIT.md. One PR.
   ADR-0017 in a follow-on session as the Tier-C coverage-complete admin floor, folding in
   the Medicare-side δ identification upgrade from `docs/ADMIN_PRICE_COVERAGE.md` §5.
 - **ADR-00xx** — comprehensive admin-price index (Session 3 verdict: NOT feasible; no ADR).
-- **ADR-0019** — group-specific blended δ_g (Session 3-C): split the admin leg into
-  Medicare/Medicaid sub-shares per group, sweep δ_Medicaid 0.25→0.8, test whether the
-  cross-group spread (Q1-hardest) reopens. Default stays parity (δ_Medicaid = 0.25).
+- **ADR-0019** — group-specific blended δ_g (Session 3-C). DONE. Split the admin leg into
+  Medicare/Medicaid sub-shares per group, swept δ_Medicaid 0.25→0.8. **Finding: Q1 does
+  NOT reopen as hardest — a larger Medicaid discount shrinks Q1's wedge and strengthens
+  the Q3 middle-squeeze.** Default stays parity (δ_Medicaid = 0.25), headline unchanged.
 - **ADR-00xx** — hs[g,t] upgrade (Session 4, only if a source is found).
 - **ADR-0015 §2 revision** + new commercial-leg ADR (Session 5, after the bake-off).

@@ -41,24 +41,38 @@ from paths import PCE_DEFLATOR_CSV, INCOME_AT_CSV
 
 
 def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
-                    admin_price_source='bea', medicare_delta_pp=0.25, verbose=True):
+                    admin_price_source='bea', medicare_delta_pp=0.25,
+                    medicaid_delta_pp=None, verbose=True):
     """Construct alt-deflator series for all groups for a given α and anchor scenario.
 
-    admin_price_source : {'bea', 'medicare'}
+    admin_price_source : {'bea', 'medicare', 'blended'}
         Price proxy for the *administered* (Medicare/Medicaid) leg of each group's
         healthcare basket (Step 3 GHI only).
           'bea'      — BEA PCE-Healthcare all-payer index (baseline; ADR-0017
                        keeps this as the headline).
-          'medicare' — BEA discounted by `medicare_delta_pp` pp/yr (slower
-                       Medicare-specific path; reported sensitivity, ADR-0017).
+          'medicare' — BEA discounted by `medicare_delta_pp` pp/yr, the SAME single
+                       differential for every group (reported sensitivity, ADR-0017).
+          'blended'  — group-specific blended differential δ_g (ADR-0019): the admin
+                       leg is split into Medicare/Medicaid/Other sub-shares per group
+                       (SP.admin_subshares) and discounted by
+                       δ_g = w_medicare·medicare_delta_pp + w_medicaid·medicaid_delta_pp
+                       + w_other·medicare_delta_pp. Lets Medicaid carry its own
+                       (unidentified, swept) differential, which loads onto the
+                       Medicaid-heavy bottom group.
         The ex-health decomposition (Step 1) ALWAYS uses BEA PCE-Health: it is a
         national-accounts identity (PCE-total minus PCE-health), independent of
         the group admin proxy choice.
     medicare_delta_pp : float
-        Medicare-vs-BEA growth differential (pp/yr), used only when
-        admin_price_source='medicare'. 0.25 is the primary-series Medicare
-        estimate (ADR-0017, scripts/medicare_delta_primary.py); 0.5 / 0.8 are
-        upper Medicaid-discount sensitivities.
+        Medicare-vs-BEA growth differential (pp/yr). 0.25 is the primary-series
+        Medicare estimate (ADR-0017, scripts/medicare_delta_primary.py). Used by
+        both 'medicare' and 'blended' (kept fixed in the blend).
+    medicaid_delta_pp : float or None
+        Medicaid-vs-BEA growth differential (pp/yr), used only when
+        admin_price_source='blended'. δ_Medicaid is UNIDENTIFIED (no national annual
+        Medicaid price series; ADMIN_PRICE_COVERAGE.md §3) and is therefore a swept
+        scenario knob, not a computed value. None defaults to medicare_delta_pp
+        (parity: δ_g collapses to the single Medicare differential for every group, so
+        'blended' reproduces 'medicare' exactly — the ADR-0019 central case).
 
     Returns:
         dict with keys 'pce', 'pce_ex_health', 'commercial_price', 'admin_price',
@@ -74,17 +88,31 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
     commercial_nominal = P.commercial_nominal
     s_health = P.s_health_aggregate
 
-    # ---- Administered-leg price proxy (Step 3 only; Step 1 stays BEA) ----
-    if admin_price_source == 'medicare':
-        admin_price = P.medicare_admin_price(medicare_delta_pp)
-    elif admin_price_source == 'bea':
-        admin_price = pce_health
-    else:
-        raise ValueError(f"admin_price_source must be 'bea' or 'medicare', got {admin_price_source!r}")
-
     # ---- Build time-varying weights ----
     hs = SP.build_hs(anchor_scenario)
     payer = SP.build_payer(anchor_scenario)
+
+    # ---- Administered-leg price proxy (Step 3 only; Step 1 stays BEA) ----
+    # admin_price_g maps each group to its admin price series. For 'bea'/'medicare'
+    # the series is identical across groups; for 'blended' it is group-specific.
+    GROUPS = ['Q1', 'Q2', 'Q3', 'B50']
+    delta_g = None
+    if admin_price_source == 'bea':
+        admin_price_g = {g: pce_health for g in GROUPS}
+    elif admin_price_source == 'medicare':
+        admin_price_g = {g: P.medicare_admin_price(medicare_delta_pp) for g in GROUPS}
+    elif admin_price_source == 'blended':
+        d_mcd = medicare_delta_pp if medicaid_delta_pp is None else medicaid_delta_pp
+        sub = SP.admin_subshares(anchor_scenario)
+        delta_g = {}
+        admin_price_g = {}
+        for g in GROUPS:
+            w_med, w_mcd, w_oth = sub[g]
+            delta_g[g] = w_med * medicare_delta_pp + w_mcd * d_mcd + w_oth * medicare_delta_pp
+            admin_price_g[g] = P.medicare_admin_price(delta_g[g])
+    else:
+        raise ValueError(
+            f"admin_price_source must be 'bea', 'medicare' or 'blended', got {admin_price_source!r}")
 
     # ---- Step 1: PCE ex-healthcare via Tornqvist log-share decomposition ----
     pce_ex_health = np.exp(
@@ -102,7 +130,7 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
     ghi = {}
     for g in ['Q1', 'Q2', 'Q3']:
         log_ghi = (
-            payer[g]['admin']      * np.log(admin_price) +
+            payer[g]['admin']      * np.log(admin_price_g[g]) +
             payer[g]['commercial'] * np.log(commercial_price) +
             payer[g]['oop']        * np.log(cpi_med)
         )
@@ -114,7 +142,7 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
     # internally and never shown. For deflator purposes, B50's GHI is built from
     # B50's own payer-mix anchors directly (consistent with transfer file V5).
     log_ghi_b50 = (
-        payer['B50']['admin']      * np.log(admin_price) +
+        payer['B50']['admin']      * np.log(admin_price_g['B50']) +
         payer['B50']['commercial'] * np.log(commercial_price) +
         payer['B50']['oop']        * np.log(cpi_med)
     )
@@ -132,11 +160,16 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
         print(f"\n=== Deflators built (α={alpha}, scenario={anchor_scenario}, "
               f"admin={admin_price_source}"
               + (f" δ={medicare_delta_pp}pp" if admin_price_source == 'medicare' else "")
+              + (f" δ_Mcd={medicare_delta_pp if medicaid_delta_pp is None else medicaid_delta_pp}pp"
+                 if admin_price_source == 'blended' else "")
               + ") ===")
         print(f"PCE[1988]              = {pce.loc[1988]:.4f}  (expect 53.0845)")
         print(f"pce_ex_health[1988]    = {pce_ex_health.loc[1988]:.4f}")
-        print(f"admin_price[1988]      = {admin_price.loc[1988]:.4f}  "
-              f"(×{100/admin_price.loc[1988]:.3f} to 2019)")
+        if delta_g is not None:
+            print("blended δ_g (pp/yr):  " + "  ".join(f"{g}={delta_g[g]:.3f}" for g in GROUPS))
+        ap_q1 = admin_price_g['Q1']
+        print(f"admin_price[Q1,1988]   = {ap_q1.loc[1988]:.4f}  "
+              f"(×{100/ap_q1.loc[1988]:.3f} to 2019)")
         print(f"commercial_price[1988] = {commercial_price.loc[1988]:.4f}")
         print(f"\nalt[g, 1988] (model says all should be near pce[1988]=53.08 but tilted up):")
         for g in ['Q1', 'Q2', 'Q3', 'B50']:
@@ -144,13 +177,14 @@ def build_deflators(alpha=0.50, anchor_scenario='dickman_revised',
 
     return dict(
         pce=pce, pce_ex_health=pce_ex_health, pce_health=pce_health,
-        admin_price=admin_price,
+        admin_price=admin_price_g['B50'], admin_price_g=admin_price_g, delta_g=delta_g,
         cpi_med=cpi_med, commercial_nominal=commercial_nominal,
         commercial_price=commercial_price,
         ghi=ghi, alt=alt, hs=hs, payer=payer,
         s_health=s_health,
         alpha=alpha, scenario=anchor_scenario,
         admin_price_source=admin_price_source,
+        medicare_delta_pp=medicare_delta_pp, medicaid_delta_pp=medicaid_delta_pp,
     )
 
 
