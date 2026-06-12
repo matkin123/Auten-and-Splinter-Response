@@ -137,7 +137,22 @@ means and say so.
 
 ---
 
-## Session 3 — Admin price: DATA EXPLORATION (not index-building)
+## Session 3 — Admin price: DATA EXPLORATION (not index-building) — DONE (2026-06-12)
+
+**Outcome.** Verdict: **FAIL — informative** (see `docs/ADMIN_PRICE_COVERAGE.md`).
+Medicare slice: near-comprehensive — CMS "Actual Regulation Market Basket Updates"
+(IPPS/SNF FY2000→, OPPS CY2001→, HHA FY2002→, IRF/LTCH FY2003→, IPF 2007→, ESRD
+bundled 2012→) + the documented PFS conversion-factor history (CY2000→, near-flat
+2002–2019) cover ~85% of 2019 Medicare PHC; Part D (~14%) is not administered at
+all; MA proxied by FFS prices with citation (Trish; Pelech). Medicaid slice: ≥85% of
+Medicaid PHC has NO national annual price series (hospital 36%, HCBS 23%, nursing
+10%); only physician fees (14%) are observed, as snapshot ratios in 8 survey years
+(Urban/Zuckerman); ~69% MCO penetration makes the gap structural. **~44% of combined
+administered spend is unpriceable from primary series → fallback to ADR-0017**, to be
+published in a follow-on session as the Tier-C coverage-complete admin floor — with
+one upgrade found this session: δ for the Medicare portion is now computable from
+primary series (actual updates × NHE Medicare setting weights) rather than
+literature-anchored. ADR-0017 remains on disk, uncommitted.
 
 **Type:** exploration + verdict. **Deliverable is a coverage map + feasibility
 verdict, NOT a number and NOT an index this session.**
@@ -325,8 +340,10 @@ ANCHOR_AUDIT.md. One PR.
 
 - **ADR-0016** — window shift to 2000→2019 (Session 1).
 - **ADR-0018** — annual CBO payer mix, MEPS-anchored (Session 2). DONE.
-- **ADR-0017** — Medicare BEA-discount admin fallback. ON DISK, UNPUBLISHED. Publish
-  only if Session 3's comprehensive-admin exploration fails; supersede if it succeeds.
-- **ADR-00xx** — comprehensive admin-price index (Session 3, only if feasible).
+- **ADR-0017** — Medicare BEA-discount admin fallback. ON DISK, UNPUBLISHED. Session 3
+  verdict (2026-06-12): comprehensive-admin exploration FAILED (Medicaid hole) → publish
+  ADR-0017 in a follow-on session as the Tier-C coverage-complete admin floor, folding in
+  the Medicare-side δ identification upgrade from `docs/ADMIN_PRICE_COVERAGE.md` §5.
+- **ADR-00xx** — comprehensive admin-price index (Session 3 verdict: NOT feasible; no ADR).
 - **ADR-00xx** — hs[g,t] upgrade (Session 4, only if a source is found).
 - **ADR-0015 §2 revision** + new commercial-leg ADR (Session 5, after the bake-off).
