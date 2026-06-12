@@ -255,6 +255,112 @@ Never git add -A; add files by name.
 
 ---
 
+## Session 3-C — Group-specific blended δ: does Q1 reopen as hardest-hit?
+
+**Type:** model + ADR. Tests whether the cross-group spread that collapsed under the
+window shift re-emerges once Medicaid is allowed its own administered-price differential.
+
+**The question this answers.** ADR-0017 set δ_Medicare ≈ 0.25 pp/yr from primary series,
+but the model applies that *single* δ to the **combined** admin leg (`admin = Medicare +
+Medicaid + Other` in `src/shares_and_payer.py`), which silently assumes δ_Medicaid =
+δ_Medicare = 0.25. That assumption is doing real work: on the 2000 base the cross-group
+wedge spread collapsed to ~0.37pp (all groups ~3pp; CLAUDE.md headline note), and the
+expected "Q1/Medicaid hardest-hit" ranking vanished. **That collapse was computed under a
+uniform δ.** There are concrete institutional reasons δ_Medicaid would exceed δ_Medicare
+(Medicaid has no statutory market-basket escalator; it is procyclical and was cut/frozen
+in the 2001–03 and 2008–12 state-budget crises inside this very window; MCO capitation is
+a standing downward lever), all pointing the same way: Medicaid prices grew *slower* than
+Medicare → fell further below all-payer PCE → δ_Medicaid ≥ δ_Medicare. Because Q1 is
+Medicaid-heavy and Q3 is Medicare-heavy, a larger δ_Medicaid discounts Q1's basket harder
+and would **re-open the spread from a defensible institutional difference, not a window
+artifact.** δ_Medicaid is unidentified (Session 3 coverage failure — no national annual
+Medicaid price series), so it cannot be *computed* like δ_Medicare; it must stay a swept
+scenario knob. This session turns "is Q1 actually hardest?" into a one-chart sensitivity
+on that single knob.
+
+**Goal.**
+1. Split each group's combined admin leg into a **Medicare sub-share and a Medicaid
+   sub-share** — `w_Medicare,g` and `w_Medicaid,g` (with `w_Medicare,g + w_Medicaid,g +
+   w_other,g = 1` of the admin fraction). The source data already separates them: CBO Pub
+   59509 (`medicare` vs `medicaid_and_chip`, see the loaders in `src/shares_and_payer.py`
+   ~lines 223–263) and MEPS HC source-of-payment (Medicare vs Medicaid vs Other). Derive
+   the sub-shares by group/quintile at the 2000 and 2019 anchors; this is a SHAPE input,
+   tier it per the two-axis principle.
+2. Wire a **group-specific blended differential**
+   `δ_g = w_Medicare,g·δ_Medicare + w_Medicaid,g·δ_Medicaid + w_other,g·δ_Medicare`
+   (treat the small "Other" admin slice as Medicare-like; flag it). Keep δ_Medicare = 0.25
+   fixed (ADR-0017). Leave **δ_Medicaid as a single swept parameter.**
+3. **Sweep δ_Medicaid from 0.25 (parity) → 0.5 → 0.8** (the existing ADR-0017 Medicaid
+   brackets) and report how much **cross-group wedge spread (Q1 vs Q3, and the full
+   Q1/Q2/Q3/B50 ranking) re-emerges** as δ_Medicaid climbs. Produce **one chart**: x-axis
+   δ_Medicaid 0.25→0.8, y-axis each group's wedge (pp), so the reader sees exactly where
+   (if ever) Q1 overtakes Q3.
+4. Write **ADR-0019** (methodology change: from a single admin δ to a group-specific
+   blended δ_g). Number = highest ADR on disk + 1 — verify by counting `docs/decisions/`
+   (0018 is currently highest → 0019). State plainly that δ_Medicaid remains unidentified
+   and is therefore a scenario knob, that the central case is still parity (δ_Medicaid =
+   0.25), and that the blend only *re-weights* an admitted uncertainty onto the groups that
+   actually carry Medicaid.
+
+**Discipline (read [[narrative-discipline]] / CLAUDE.md).** Do NOT assert that Q1 reopens
+as hardest until the sweep shows it; report the honest threshold (the δ_Medicaid value at
+which Q1 overtakes Q3, if any) and whether that value is institutionally plausible. Do NOT
+change the default headline: the default build must stay δ_Medicaid = δ_Medicare = 0.25
+parity so the committed headline table is byte-for-byte unchanged — the blend is an
+additive sensitivity knob (mirror how `admin_price_source='bea'` defaults in
+`src/deflators.py`), not a new baseline.
+
+**Read first:** CLAUDE.md; `docs/decisions/0017-medicare-admin-price-proxy.md`;
+`docs/decisions/0018-cbo-annual-payer-shape.md`; `docs/ADMIN_PRICE_COVERAGE.md` §3 (the
+Medicaid coverage failure); the admin-leg construction and CBO/MEPS payer loaders in
+`src/shares_and_payer.py`; `src/prices_real.py` (`medicare_admin_price`) and
+`src/deflators.py` (`build_deflators`, `medicare_delta_pp`); `docs/ANCHOR_AUDIT.md`.
+
+**Out of scope:** the commercial leg (S5), hs (S4), a new Medicaid *price series* (it does
+not exist — that is the whole premise), the final narrative (S6).
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md, then docs/decisions/0017-medicare-admin-price-proxy.md
+and docs/ADMIN_PRICE_COVERAGE.md §3. Execute Session 3-C only.
+
+Context: ADR-0017 fixed delta_Medicare ~= 0.25 pp/yr (Medicare administered price growth
+below BEA all-payer PCE-Health, 2000->2019) from primary CMS series. But the model applies
+that single delta to the COMBINED admin leg (admin = Medicare + Medicaid + Other in
+src/shares_and_payer.py), which assumes delta_Medicaid = delta_Medicare = 0.25. That uniform
+assumption is why the cross-group wedge spread collapsed to ~0.37pp on the 2000 base and the
+"Q1/Medicaid hardest" ranking vanished. delta_Medicaid is unidentified (no national annual
+Medicaid price series -- the Session 3 coverage failure), but institutional mechanics
+(Medicaid has no statutory escalator, was frozen/cut in the 2001-03 and 2008-12 state-budget
+crises, MCO capitation pressure) predict delta_Medicaid >= delta_Medicare, which would load
+onto Medicaid-heavy Q1 and re-open the spread.
+
+Task:
+1. Split each group's combined admin fraction into a Medicare sub-share w_Medicare,g and a
+   Medicaid sub-share w_Medicaid,g (plus a small Other) at the 2000 and 2019 anchors. The
+   source data separates them: CBO Pub 59509 (medicare vs medicaid_and_chip) and MEPS HC
+   source-of-payment -- see the loaders in src/shares_and_payer.py. This is a SHAPE input;
+   tier it on the two-axis (coverage AND quality) principle.
+2. Wire a group-specific blended differential:
+      delta_g = w_Medicare,g * 0.25 + w_Medicaid,g * delta_Medicaid + w_other,g * 0.25
+   Keep delta_Medicare = 0.25 fixed; leave delta_Medicaid as a single swept parameter.
+3. Sweep delta_Medicaid from 0.25 (parity) -> 0.5 -> 0.8 (the ADR-0017 Medicaid brackets)
+   and report how much cross-group wedge spread (Q1 vs Q3, full Q1/Q2/Q3/B50 ranking)
+   re-emerges. Produce ONE chart: x = delta_Medicaid 0.25..0.8, y = each group's wedge (pp).
+   Report the honest threshold at which Q1 overtakes Q3, if any, and whether it is plausible.
+4. Write ADR-0019 (methodology change: single admin delta -> group-specific blended delta_g).
+   Verify the number by counting docs/decisions/ (0018 highest -> 0019). State that
+   delta_Medicaid stays unidentified / a scenario knob, central case is parity (0.25), and
+   the default headline build is UNCHANGED (delta_Medicaid default = 0.25, byte-for-byte) --
+   the blend is an additive sensitivity, like admin_price_source='bea' defaults.
+
+Do NOT assert Q1 reopens as hardest until the sweep shows it -- follow the numbers, do not
+preserve headline magnitude. pytest is un-runnable (NumPy ABI break) -- verify scipy-free via
+an endpoint/standalone script and say so. Never git add -A; add files by name. One PR.
+```
+
+---
+
 ## Session 4 — Healthcare share hs[g,t]: DATA-AVAILABILITY EXPLORATION
 
 **Type:** exploration + verdict. Highest-leverage weak link (it multiplies the entire
@@ -386,5 +492,8 @@ ANCHOR_AUDIT.md. One PR.
   ADR-0017 in a follow-on session as the Tier-C coverage-complete admin floor, folding in
   the Medicare-side δ identification upgrade from `docs/ADMIN_PRICE_COVERAGE.md` §5.
 - **ADR-00xx** — comprehensive admin-price index (Session 3 verdict: NOT feasible; no ADR).
+- **ADR-0019** — group-specific blended δ_g (Session 3-C): split the admin leg into
+  Medicare/Medicaid sub-shares per group, sweep δ_Medicaid 0.25→0.8, test whether the
+  cross-group spread (Q1-hardest) reopens. Default stays parity (δ_Medicaid = 0.25).
 - **ADR-00xx** — hs[g,t] upgrade (Session 4, only if a source is found).
 - **ADR-0015 §2 revision** + new commercial-leg ADR (Session 5, after the bake-off).
