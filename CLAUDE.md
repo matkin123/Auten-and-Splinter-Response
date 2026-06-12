@@ -78,15 +78,21 @@ pandas/scipy-free at the anchor years by `scripts/window_shift_verify.py`
 | --- | --- | --- |
 | Q1 (mostly Medicaid) | +3.2 | 13.8% |
 | Q2 (mixed) | +3.2 | 15.5% |
-| Q3 (mostly ESI) | +2.8 | 14.3% |
+| Q3 (mostly ESI) | +1.8 | 9.1% |
 | B50 (pop-weighted) | +3.1 | 14.5% |
 
+Q3 row revised by ADR-0020 (was +2.8/14.3%): the old falling Q3 hs anchor pair
+(0.180→0.165) conflicted in sign with every observed 2000→2019 series; re-derived
+anchors (0.140/0.187, CBO Pub 59509 + MEPS) move the wedge only via hs[Q3,2000].
+Verified scipy-free by `scripts/hs_shape_verify.py`. Q1/Q2/B50 unchanged.
+
 Two honest consequences of the shift (narrative discipline — magnitude not preserved):
-- **Cross-group spread collapses** from 3.5pp (1988 base) to 0.37pp (2000 base): on the
-  clean Tier-A window all groups face a near-identical ~3pp wedge. The old "Q1/Medicaid
-  hit hardest" ranking was largely the distorted 1988→2000 spline. The expected
-  middle-squeeze / Q3-hardest reframe does NOT yet appear (Q3 is the *smallest* wedge);
-  it is contingent on the Session-3 admin-specific price leg, not the window shift.
+- **Cross-group spread collapsed, then re-opened with Q3 LOWEST.** ADR-0016 collapsed
+  the 1988-base 3.5pp spread to 0.37pp; the ADR-0020 Q3 anchor revision re-opens it to
+  ~1.4pp with Q3 the *smallest* wedge (1.8 vs ~3.2pp). The old "Q1/Medicaid hit hardest"
+  ranking was largely the distorted 1988→2000 spline; the expected middle-squeeze /
+  Q3-hardest reframe does NOT appear and the anchor revision moved Q3 *down*. Any
+  revival is contingent on the Session-5 commercial-leg work — do not prejudge it.
 - **pp shrinks but % rises** (U14): the smaller A&S 2000→2019 denominator (~21pp vs
   ~55pp) lifts "% dissolved" even as the wedge halves. 2000 is now the pre-registered
   denominator.
@@ -101,13 +107,14 @@ Q2 +5.3/9.6%, Q3 +4.1/7.0%, B50 +5.4/9.8%.
   quality-adjusted lower bound. Reclassified Tier-B in `docs/ANCHOR_AUDIT.md`
   (Session F follow-on). Sensitivity over α ∈ {0.3, 0.5, 0.7} retained. Time-varying
   α(t) considered and deferred in ADR-0015.
-- **2000 is now the base year (ADR-0016), which raises the stakes on its anchors.** The
-  payer-mix 2000 anchor is Tier-A (observed MEPS, ADR-0013). The healthcare-share
-  `hs[g,2000]` anchor is still Tier-C (spline-friendly midpoint) — the weakest input now
-  sitting at the base year. Session 4 verdict (2026-06-12, `docs/HS_COVERAGE.md`):
-  PASS-conditional — BLS–BEA distributional PCE gives the full concept annually
-  2000–2023, Tier-B in a SHAPE-only role (expenditure-ranked, prototype); Session 4-B
-  builds it and probes the 2000 level anchor.
+- **2000 is the base year (ADR-0016), which raises the stakes on its anchors.** The
+  payer-mix 2000 anchor is Tier-A (observed MEPS, ADR-0013). Session 4-B (ADR-0020,
+  2026-06-12): hs[Q3,2000/2019] re-derived (CBO Pub 59509 + MEPS) → Tier-B; the
+  2000–2019 hs interior now rides the observed BLS–BEA distributional-PCE SHAPE
+  (Tier-B, SHAPE-only — expenditure-ranked, services-only, prototype) re-levelled
+  onto the anchors. Remaining weak spot: `hs[Q1/Q2/B50,2000]` levels are still
+  Tier-C spline-midpoints (trend-corroborated but not level-derived; the CBO
+  income-denominator method fails as a consumption proxy below Q3).
 - **Dickman 1988 Q1 anchor is Tier-B, not A — but now off the headline.** ADR-0016
   demotes 1988→2019 to a legacy sensitivity, so the Tier-B/C 1988 anchors no longer drive
   the headline. A future session may still attempt 1987 NMES microdata (ICPSR 6247, 6868)

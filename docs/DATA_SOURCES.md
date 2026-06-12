@@ -72,6 +72,30 @@ pce[yr] = 100 * (col23_at_2019) / (col23_at_yr)
   - File paths: `data/raw/cbo_57061_*.csv` and `data/raw/cbo_59509_*.csv` (tables
     05 and 06 from each zip, "households ranked by inc before trans tax" view).
 
+## Healthcare-share shape and Q3 anchors (ADR-0020; Session 4-B)
+
+- **BLS–BEA Distributional PCE prototype** — annual PCE by expenditure decile,
+  2000–2023; supplies the hs[g,t] interior SHAPE 2000–2019 (Tier-B, SHAPE-only:
+  expenditure-ranked equivalized CU deciles, not income-ranked tax units; health =
+  line 16 "Health care" SERVICES ONLY — prescription drugs sit inside Other
+  nondurable goods and are not separable). See `docs/HS_COVERAGE.md`.
+  - URL: https://www.bls.gov/cex/dpce.htm (bls.gov bot-blocks scripted access —
+    manual browser download).
+  - File path: `data/raw/distributional-pce-2000-2023.xlsx` (sheet `table1data`;
+    columns year, lineno, pce_mp, pce_title, Total $B, Decile1..Decile10 shares
+    of category total). Loader: `src/shares_and_payer.load_dpce_hs_shape()`.
+  - Decile map: Q1=D1–2, Q2=D3–4, Q3=D5–6, B50=D1–5 (expenditure-ranked; state
+    the ranking-basis caveat wherever used).
+- **CBO Pub 59509 table 03** (average household income by quintile, 1979–2020,
+  2020$) — denominator for the revised hs[Q3,2000/2019] anchors (ADR-0020).
+  Same researchers' zip as the tables 05/06 already registered above; cbo.gov
+  bot-blocks scripted access — retrieved via Wayback Machine
+  (web.archive.org/web/20250222163256/ → additional-data-for-researchers.zip).
+  - File path: `data/raw/cbo_59509_avg_household_income_1979_2020.csv`
+    (household_type, income_group, year, market_inc, social_insurance_benefits,
+    inc_before_transfers_taxes, means_tested_transfers, federal_taxes,
+    inc_after_transfers_taxes).
+
 ## Indicator series
 
 - **CMS NHE Table 21**, *Per-Enrollee Estimates of Private Health Insurance* — YoY growth

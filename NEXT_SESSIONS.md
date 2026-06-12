@@ -436,9 +436,29 @@ src/shares_and_payer.py.
 
 ---
 
-## Session 4-B — Build the hs[g,t] shape upgrade (distributional PCE)
+## Session 4-B — Build the hs[g,t] shape upgrade (distributional PCE) — DONE (2026-06-12, ADR-0020)
 
 **Type:** model + ADR. The consequence of the Session 4 verdict.
+
+**Outcome (2026-06-12).** Two decisions in ADR-0020. (1) **Q3 anchor conflict resolved
+by revising the anchors, not the shape**: the old falling pair (0.180→0.165) conflicted
+in sign with every observed 2000→2019 series (dPCE expenditure-ranked +3.3pp, NIPA
+aggregate +3.6pp, income-ranked CBO partial +5.3pp); re-derived with one consistent
+method — hs[Q3,Y] = (Medicare + Medicaid/CHIP + ESI premiums)/(1 − OOP share) ÷ CBO
+income after transfers & taxes — giving **hs[Q3] = [0.155, 0.140, 0.187]**, Tier-B at
+both years (the old 2019 anchor's Medicaid exclusion was a post-ACA concept error).
+Method NOT extended to Q1/Q2/B50 levels (income fails as a consumption proxy below
+Q3); their anchors stay Tier-C, now trend-corroborated. (2) **build_hs 2000–2019
+interior now rides the observed dPCE annual SHAPE** re-levelled by piecewise-linear
+offset (ADR-0018 pattern), anchor-exact to 1e-12; pre-2000 spline untouched.
+**Headline: Q3 wedge 2.81→1.79pp (9.1% dissolved); Q1/Q2/B50 unchanged** — all price
+indexes are rebased 2019=100, so the endpoint wedge depends on hs only at the base
+year; the shape is wedge-neutral by construction, and the Q3 move traces entirely to
+hs[Q3,2000] 0.18→0.14. The anticipated middle-squeeze did NOT appear (Q3 now smallest);
+reported honestly, contingent on Session 5. U2 diagnostic: legacy quadratic interior
+missed the observed path by up to 4.23pp (Q1) / 3.67pp (Q3). Verified scipy-free by
+`scripts/hs_shape_verify.py` (all assertions pass); regression locks in
+`tests/test_hs_shape.py` (un-runnable until the NumPy env repair).
 
 **Prerequisite — CLEARED (2026-06-12):** the user manually downloaded
 `distributional-pce-2000-2023.xlsx` (March 2025 version); it sits in `data/raw/`
@@ -577,8 +597,9 @@ ANCHOR_AUDIT.md. One PR.
   Medicare/Medicaid sub-shares per group, swept δ_Medicaid 0.25→0.8. **Finding: Q1 does
   NOT reopen as hardest — a larger Medicaid discount shrinks Q1's wedge and strengthens
   the Q3 middle-squeeze.** Default stays parity (δ_Medicaid = 0.25), headline unchanged.
-- **ADR-00xx** — hs[g,t] upgrade (Session 4 verdict 2026-06-12: PASS-conditional —
-  BLS–BEA distributional PCE found as Tier-B SHAPE source, 2000–2023; see
-  `docs/HS_COVERAGE.md`. ADR to be written in the Session 4-B build, number assigned
-  then).
+- **ADR-0020** — hs[g,t] dPCE shape + Q3 anchor revision (Session 4-B). DONE
+  (2026-06-12). Q3 anchors re-derived [0.155, 0.140, 0.187] (old falling pair
+  sign-conflicted with every observed series); 2000–2019 hs interior = observed
+  dPCE shape re-levelled (Tier-B SHAPE-only). **Headline: Q3 wedge 2.81→1.79pp;
+  Q1/Q2/B50 unchanged (shape is wedge-neutral; only hs[Q3,2000] moves the wedge).**
 - **ADR-0015 §2 revision** + new commercial-leg ADR (Session 5, after the bake-off).

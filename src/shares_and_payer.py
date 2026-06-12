@@ -1,7 +1,15 @@
 """
 Healthcare-share-of-consumption and payer-mix series by income group.
 
-Healthcare share (hs): three anchor years 1988/2000/2019, cubic-spline interpolated.
+Healthcare share (hs): LEVELS from three anchor years 1988/2000/2019. The annual
+2000-2019 SHAPE (time-path) is the observed BLS-BEA prototype Distribution of
+Personal Consumption Expenditures (health-care services share by decile of
+equivalized expenditure), re-levelled onto the income-ranked anchors by a
+piecewise-linear offset that is exact at 2000 and 2019 (ADR-0020, same pattern as
+the ADR-0018 payer shape). Pre-2000 (legacy window) stays on the cubic spline.
+Ranking-basis caveat: the shape source ranks consumer units by equivalized
+EXPENDITURE, not income; it supplies only the time-path, never levels. Drugs are
+not separable in the source (services only) — named coverage limit, ADR-0020.
 
 Payer mix: LEVELS from the MEPS anchors at 1988/2000/2019; the annual SHAPE
 (time-path) of the admin-vs-commercial split is the observed CBO income distribution
@@ -60,6 +68,7 @@ _RAW = Path(__file__).resolve().parent.parent / "data" / "raw"
 _CBO_IBTT = "cbo_59509_comp_ibtt_1979_2020.csv"          # composition of income b.t.t.
 _CBO_MTT = "cbo_59509_means_tested_transfers_1979_2020.csv"  # means-tested transfers
 _MEPS_FILES = {2000: "meps_hc_sop_total_2000.csv", 2019: "meps_hc_sop_total_2019.csv"}
+_DPCE_XLSX = "distributional-pce-2000-2023.xlsx"   # manual download, BLS bot-blocked (ADR-0020)
 
 # model group -> MEPS poverty-status column(s) (ADR-0013 POVCAT->quintile mapping).
 # Q1 = pop-weighted (Negative or poor + Near-poor); Q2 = Low income; Q3 = Middle income.
@@ -106,18 +115,25 @@ ANCHOR_SCENARIO = 'dickman_revised'   # or 'transfer_v5'
 hs_anchors_transfer_v5 = {
     'Q1':  [0.200, 0.255, 0.322],   # Q1 = D1+D2 from transfer file
     'Q2':  [0.175, 0.225, 0.277],   # Q2 = D3+D4 from transfer file
-    'Q3':  [0.155, 0.180, 0.165],   # P40-60 — see derivation note below
+    'Q3':  [0.155, 0.140, 0.187],   # P40-60 — REVISED 2000/2019 (ADR-0020), see note
     'B50': [0.175, 0.225, 0.290],   # transfer file V5
 }
 
-# Derivation note for Q3 healthcare share:
-#   2019: CBO 2018 Exhibit 3-3 shows middle quintile household income ~$77k after-tax
-#         + transfers. Healthcare imputation (Medicare+ESI+OOP, less Medicaid) ~$12-13k.
-#         → ~15-17%. We use 16.5% as midpoint anchor.
-#   2000: Pre-ACA, ESI-dominated, lower OOP burden. ~18% (driven by higher healthcare
-#         share of consumption for working middle class as employer premium rises).
-#   1988: Pre-modern healthcare inflation. ~15.5% reflects lower NHE/PCE share
-#         overall and middle quintile being closer to aggregate.
+# Derivation note for Q3 healthcare share (2000/2019 revised in ADR-0020):
+#   The pre-ADR-0020 pair (2000 = 18%, 2019 = 16.5%) had the share FALLING, which
+#   conflicts in sign with every observed series (BLS-BEA distributional PCE D5-6
+#   +3.3pp, NIPA aggregate s_health +3.6pp, CBO middle-quintile health-value/income
+#   +5.3pp, all 2000->2019). Both anchors re-derived with ONE consistent method:
+#     hs[Q3,Y] = [(medicare + medicaid_chip + employer_contrib_ESI) / (1 - oop_share)]
+#                / inc_after_transfers_taxes
+#   CBO Pub 59509 middle quintile (tables 03/05/06, in data/raw/); OOP gross-up from
+#   the MEPS ADR-0013 Q3 oop shares (0.190 / 0.132). The old 2019 derivation also
+#   EXCLUDED Medicaid — wrong concept post-ACA ($3,100/hh by 2019).
+#     2000: (3100+2800+900)/0.810 / 60,100 = 14.0%
+#     2019: (5200+4100+3100)/0.868 / 76,200 = 18.7%  (IAT matches published exhibit)
+#   Tier-B: premium-basis components grossed up by an expenditure-basis OOP share;
+#   income-after-T&T as the consumption proxy (defensible for Q3, NOT for Q1/Q2).
+#   1988: unchanged Tier-C estimate (legacy window; pre-modern healthcare inflation).
 #
 #   IMPORTANT CAVEAT: The 1988 Q3 anchor is the weakest in the model and is
 #   most in need of NMES-1987 microdata verification.
@@ -200,14 +216,70 @@ payer_anchors_dickman = {
 # BUILD ANNUAL SERIES
 # ============================================================
 
+# Expenditure-decile -> model-group mapping for the dPCE shape input (ADR-0020).
+# Deciles are of EQUIVALIZED EXPENDITURE per consumer unit, not income-ranked tax
+# units — never relabel; the source supplies SHAPE only.
+DPCE_GROUP_DECILES = {'Q1': [1, 2], 'Q2': [3, 4], 'Q3': [5, 6], 'B50': [1, 2, 3, 4, 5]}
+_DPCE_PCE_LINE, _DPCE_HEALTH_LINE = 1, 16   # table1data linenos: total PCE / Health care (services)
+
+
+def load_dpce_hs_shape():
+    """Observed health-care-services share of consumption per group, annual 2000-2019.
+
+    Source: BLS-BEA prototype Distribution of Personal Consumption Expenditures
+    (`data/raw/distributional-pce-2000-2023.xlsx`, sheet `table1data`). Decile columns
+    are shares of the category's national total; `Total` is national $B. For group g:
+        share[g,y] = (sum_d h_d[y]) * H[y]  /  ((sum_d p_d[y]) * P[y])
+    over the group's deciles, where (H, h) are the Health-care line-16 total/decile
+    shares and (P, p) the total-PCE line-1 ones. Health care = SERVICES ONLY (drugs
+    sit in 'Other nondurable goods' and are not separable) — named coverage limit.
+    Returns {g: {year: share}} for 2000-2019. openpyxl is lazy-imported (the broken
+    conda env takes down pandas/scipy but not openpyxl).
+    """
+    import openpyxl
+    wb = openpyxl.load_workbook(_RAW / _DPCE_XLSX, read_only=True, data_only=True)
+    data = {}
+    for r in wb['table1data'].iter_rows(min_row=2, values_only=True):
+        if r[0] is None:
+            continue
+        y, lineno = int(r[0]), int(r[1])
+        if lineno in (_DPCE_PCE_LINE, _DPCE_HEALTH_LINE):
+            data[(y, lineno)] = (float(r[4]), [float(x) for x in r[5:15]])
+    wb.close()
+    out = {}
+    for g, deciles in DPCE_GROUP_DECILES.items():
+        out[g] = {}
+        for y in range(2000, 2020):
+            H, hsh = data[(y, _DPCE_HEALTH_LINE)]
+            P, psh = data[(y, _DPCE_PCE_LINE)]
+            out[g][y] = (sum(hsh[d - 1] for d in deciles) * H) / (sum(psh[d - 1] for d in deciles) * P)
+    return out
+
+
 def build_hs(scenario='dickman_revised'):
-    """Healthcare share of consumption, time-varying via cubic spline."""
+    """Healthcare share of consumption, annual 1988-2019.
+
+    LEVELS: the three income-ranked anchors (1988/2000/2019). SHAPE 2000-2019: the
+    observed dPCE annual path, re-levelled by a piecewise-linear offset that is exact
+    at the 2000 and 2019 anchors (ADR-0020; ADR-0018 pattern), so anchor-year values
+    — and hence the endpoint wedge — are unchanged by construction relative to the
+    anchor dicts. Pre-2000 (legacy window) stays on the cubic spline through the
+    three anchors.
+    """
     from scipy.interpolate import CubicSpline
     src = hs_anchors_dickman if scenario == 'dickman_revised' else hs_anchors_transfer_v5
+    obs = load_dpce_hs_shape()
     out = {}
     for g, anchors in src.items():
         cs = CubicSpline(ANCHOR_YEARS, anchors)
-        out[g] = pd.Series(cs(YEARS), index=YEARS).clip(lower=0.01, upper=0.50)
+        vals = []
+        offset_knots = [anchors[1] - obs[g][2000], anchors[2] - obs[g][2019]]
+        for y in YEARS:
+            if y < 2000:
+                vals.append(float(cs(y)))
+            else:
+                vals.append(obs[g][y] + _pwlinear(y, [2000, 2019], offset_knots))
+        out[g] = pd.Series(vals, index=YEARS).clip(lower=0.01, upper=0.50)
         out[g].index.name = 'year'
     return out
 
@@ -420,18 +492,22 @@ def build_payer_extended(scenario='dickman_revised'):
 # Verify time-varying weights at intermediate years
 # ============================================================
 def verify_time_varying():
-    """Critical critique-3 check: confirm cubic-spline is actually firing."""
+    """Critical critique-3 check: confirm the time-varying hs path is actually firing.
+
+    Post-ADR-0020 the 2000-2019 interior is the observed dPCE shape (re-levelled), so
+    interior years are NOT constrained to lie between the anchor values (the observed
+    Q1 path dips mid-decade before the ACA-era rise). The invariants are: anchor-year
+    exactness, and a non-constant interior.
+    """
     hs = build_hs('transfer_v5')
-    # For Q1, anchors are 0.200, 0.255, 0.322. Interpolated mid-year should NOT
-    # equal any endpoint.
+    for g, anchors in hs_anchors_transfer_v5.items():
+        for ay, av in zip(ANCHOR_YEARS, anchors):
+            got = hs[g].loc[ay]
+            assert abs(got - av) < 1e-9, f"{g} anchor {ay}: {got} != {av}"
     q1_2005 = hs['Q1'].loc[2005]
     q1_2010 = hs['Q1'].loc[2010]
-    # 2000 anchor is 0.255, so 2005 should be between 0.255 and 0.322
-    assert 0.255 < q1_2005 < 0.322, f"Q1 2005 not in expected interpolation range: {q1_2005}"
-    assert 0.255 < q1_2010 < 0.322, f"Q1 2010 not in expected interpolation range: {q1_2010}"
-    # Also: 2005 != 2010 (i.e., it's not constant)
     assert abs(q1_2005 - q1_2010) > 0.005, "Q1 hs is suspiciously constant 2005-2010"
-    print(f"✓ Time-varying weights confirmed firing.")
+    print(f"✓ Time-varying weights confirmed firing (anchors exact, interior non-constant).")
     print(f"  Q1 hs(1988)={hs['Q1'].loc[1988]:.4f}")
     print(f"  Q1 hs(1995)={hs['Q1'].loc[1995]:.4f}  (interpolated)")
     print(f"  Q1 hs(2005)={q1_2005:.4f}  (interpolated)")

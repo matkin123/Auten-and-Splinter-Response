@@ -69,8 +69,11 @@ PAYER = {
     "Q3":  {"admin": [0.18, 0.365, 0.410], "commercial": [0.55, 0.444, 0.458], "oop": [0.27, 0.190, 0.132]},
     "B50": {"admin": [0.36, 0.591, 0.649], "commercial": [0.37, 0.241, 0.257], "oop": [0.27, 0.168, 0.095]},
 }
+# Q3 2000/2019 revised by ADR-0020 (was [0.155, 0.180, 0.165]): the falling pair
+# conflicted in sign with every observed 2000->2019 series; re-derived from CBO
+# Pub 59509 + MEPS OOP shares. Q3 wedge moves accordingly (see scripts/hs_shape_verify.py).
 HS = {"Q1": [0.200, 0.255, 0.322], "Q2": [0.175, 0.225, 0.277],
-      "Q3": [0.155, 0.180, 0.165], "B50": [0.175, 0.225, 0.290]}
+      "Q3": [0.155, 0.140, 0.187], "B50": [0.175, 0.225, 0.290]}
 
 
 def payer(g, y):
