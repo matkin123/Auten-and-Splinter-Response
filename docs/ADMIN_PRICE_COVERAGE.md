@@ -166,6 +166,29 @@ coverage-complete admin floor.
    literature-anchored to computed-from-primary-series. The Medicaid portion of δ
    stays bracketed (physician snapshots + the qualitative direction that Medicaid
    fees ran at ~0.66–0.75 of Medicare with no sustained catch-up).
+
+   **Recipe notes for the build (mechanics verified this session, data NOT yet in
+   `data/raw/` — re-download from the §6 URLs and register in DATA_SOURCES.md):**
+   - In `actual-regulation-market-basket-updates.zip` → `Summary Web Table -- Actual
+     (YYYYQq).csv`, the administered price change per setting-year is the row
+     **"Market Basket Update less Productivity Adjustment"** where present (FY2012→,
+     ACA §3401), and the raw **"Market Basket Update"** row before FY2012 (no
+     productivity adjustment existed; the MB update *was* the payment update).
+     SNF/IPPS forecast-error adjustments are in the table footnotes — apply them
+     (they are part of the actual paid update).
+   - Physician leg: use the **actual CF updates** (AMA SGR-history PDF Table 10-3 +
+     CMS SGR/CF page), NOT the MEI rows. The MEI series in the same zip is the
+     input-cost index and runs well above the actual CF path.
+   - Settings/years: IPPS+OPPS → hospital; CF → physician & clinical; SNF → nursing;
+     HHA → home health (FY02 start: backfill FY01 with the hospital MB per the
+     statutory basis of the era, flagged as an estimate per ADR-0011). FY vs CY
+     mixing ±1–2 quarters — treat updates as the calendar year they predominantly
+     cover and say so.
+   - Weights: annual Medicare-by-setting NHE shares (NHE2024.csv rows extracted in
+     §1), chain-weighted; exclude Part D Rx from the administered composite and
+     flag it (point 3 below).
+   - δ_Medicare = annualized log-difference between this composite and BEA
+     PCE-Health (FRED DHLCRG3A086NBEA) over 2000→2019.
 2. **The flat PFS conversion factor is a hard, citable fact** (−5.4% in 2002; ~0–1.6%
    patches; +0.5%/yr 2016–2019): nominal administered physician prices barely moved
    for two decades while BEA PCE-Health rose. This bounds the admin-vs-all-payer gap

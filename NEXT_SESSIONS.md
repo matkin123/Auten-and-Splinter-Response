@@ -214,6 +214,47 @@ session_h_triage.md U10.
 
 ---
 
+## Session 3-B — Publish ADR-0017 with the Medicare-side δ upgrade
+
+**Type:** model + ADR publication. The consequence of the Session 3 verdict.
+
+**Goal.** Publish the on-disk ADR-0017 fallback as the documented Tier-C
+coverage-complete admin floor, upgraded per `docs/ADMIN_PRICE_COVERAGE.md` §5:
+compute δ_Medicare from primary series (CMS actual regulation market basket updates ×
+NHE Medicare setting weights, PFS conversion factor for the physician leg — recipe
+notes in §5), keep δ_Medicaid bracketed, and revise ADR-0017's "Why δ is
+literature-anchored" section accordingly before committing it. Commit the reserved
+wiring (`src/prices_real.py`, `src/deflators.py`, `scripts/medicare_admin_sensitivity.py`,
+the two ANCHOR_AUDIT rows) in the same PR — it is one logical change. Download the
+§6 source files into `data/raw/` and register them in `docs/DATA_SOURCES.md`.
+Flag Part D (~14% of 2019 Medicare PHC, not administered) in the ADR and payer-mix
+discussion. ADR-0017's number is already assigned and immutable; if a separate new
+ADR is needed, its number = highest on disk + 1.
+
+**Read first:** CLAUDE.md; `docs/ADMIN_PRICE_COVERAGE.md` (esp. §5 recipe notes);
+`docs/decisions/0017-medicare-admin-price-proxy.md`; `docs/critiques/session_h_triage.md` U10/U18.
+
+**Out of scope:** the commercial leg (S5), hs (S4), charts.
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md. Execute Session 3-B only: publish ADR-0017 as
+the Tier-C coverage-complete admin floor, per the Session 3 verdict. Read
+docs/ADMIN_PRICE_COVERAGE.md fully first — §5 has the recipe: compute delta_Medicare
+from primary series (CMS actual-regulation market-basket updates with the
+less-productivity rows from FY2012, raw MB before; actual PFS conversion-factor
+updates NOT the MEI; NHE Medicare setting weights; compare to BEA PCE-Health
+DHLCRG3A086NBEA over 2000->2019). Download sources from the coverage doc §6 into
+data/raw/ and register in DATA_SOURCES.md. Revise ADR-0017's identification section,
+then commit it together with the reserved working-tree wiring (src/prices_real.py,
+src/deflators.py, scripts/medicare_admin_sensitivity.py, the 2 ANCHOR_AUDIT rows) as
+one PR. Flag Part D (~14% of 2019 Medicare PHC) as non-administered. pytest is
+un-runnable (NumPy ABI break) — verify scipy-free via the endpoint script and say so.
+Never git add -A; add files by name.
+```
+
+---
+
 ## Session 4 — Healthcare share hs[g,t]: DATA-AVAILABILITY EXPLORATION
 
 **Type:** exploration + verdict. Highest-leverage weak link (it multiplies the entire
