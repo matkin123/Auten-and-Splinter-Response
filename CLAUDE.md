@@ -104,7 +104,10 @@ Q2 +5.3/9.6%, Q3 +4.1/7.0%, B50 +5.4/9.8%.
 - **2000 is now the base year (ADR-0016), which raises the stakes on its anchors.** The
   payer-mix 2000 anchor is Tier-A (observed MEPS, ADR-0013). The healthcare-share
   `hs[g,2000]` anchor is still Tier-C (spline-friendly midpoint) — the weakest input now
-  sitting at the base year. Session 4 explores upgrading hs.
+  sitting at the base year. Session 4 verdict (2026-06-12, `docs/HS_COVERAGE.md`):
+  PASS-conditional — BLS–BEA distributional PCE gives the full concept annually
+  2000–2023, Tier-B in a SHAPE-only role (expenditure-ranked, prototype); Session 4-B
+  builds it and probes the 2000 level anchor.
 - **Dickman 1988 Q1 anchor is Tier-B, not A — but now off the headline.** ADR-0016
   demotes 1988→2019 to a legacy sensitivity, so the Tier-B/C 1988 anchors no longer drive
   the headline. A future session may still attempt 1987 NMES microdata (ICPSR 6247, 6868)

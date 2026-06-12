@@ -374,7 +374,23 @@ an endpoint/standalone script and say so. Never git add -A; add files by name. O
 
 ---
 
-## Session 4 — Healthcare share hs[g,t]: DATA-AVAILABILITY EXPLORATION
+## Session 4 — Healthcare share hs[g,t]: DATA-AVAILABILITY EXPLORATION — DONE (2026-06-12)
+
+**Outcome.** Verdict: **PASS — conditional** (see `docs/HS_COVERAGE.md`). The BLS–BEA
+prototype **Distribution of Personal Consumption Expenditures** (Garner et al.) is the
+only source covering the full target concept — all-payer health numerator (OOP +
+employer + Medicare/Medicaid, imputed from CMS NHE + MEPS-IC to PCE scope) ÷ total
+consumption denominator — for every quantile, annual **2000–2023**. Weak axis: groups
+are deciles of *equivalized expenditure* (CUs), not income-ranked tax units (reranking
+is material: ~50% same-decile agreement, ~25% >1 quintile apart per Gindelsky-Martin),
+plus prototype status and an imputation-heavy numerator (raw CE captures only 5–16% of
+PCE health). Tier follows the weaker axis → **Tier-B, SHAPE role only**: annual
+2000–2019 path, level-anchored at the existing income-ranked 2000/2019 anchors
+(ADR-0018 pattern). All other candidates fail coverage outright: standard CEX = OOP
+basis (~20% of concept; income-quintile health shares 9.3→6.6% vs all-payer ~24→12%);
+MEPS = no consumption denominator; CBO = no OOP, income denominator; the income-ranked
+joint DPI×PCE product publishes no health category. Build deferred to Session 4-B
+(BLS bot-blocks scripted download — files must be pulled manually).
 
 **Type:** exploration + verdict. Highest-leverage weak link (it multiplies the entire
 healthcare basket in Step 4), so it runs before the commercial-leg work.
@@ -416,6 +432,53 @@ report coverage (quintiles x years) AND quality SEPARATELY; the tier follows the
 axis. Deliver a sourcing verdict: which source (if any) reaches full quintile x annual
 coverage credibly? Read session_h_triage.md U2 and the current hs anchors in
 src/shares_and_payer.py.
+```
+
+---
+
+## Session 4-B — Build the hs[g,t] shape upgrade (distributional PCE)
+
+**Type:** model + ADR. The consequence of the Session 4 verdict.
+
+**Prerequisite (user, manual):** BLS bot-blocks scripted access. Download from
+https://www.bls.gov/cex/pce-ce-distributions.htm the distributional-PCE results xlsx
+(PCE shares by decile of equivalized total expenditure, 2000–2023, category detail)
+plus the methods/supplementary documentation, into `data/raw/` (gitignored).
+
+**Goal.** Execute `docs/HS_COVERAGE.md` §5: sum the published health service + drug
+categories to PCE-health scope (verify against NIPA 2.4.5); map expenditure deciles to
+Q1/Q2/Q3/B50 without relabeling them as income quantiles; replace the 2000–2019
+between-anchor cubic spline in `build_hs` with the prototype's annual SHAPE,
+level-anchored exactly at the existing income-ranked 2000/2019 anchors (piecewise
+offset, ADR-0018 pattern) so anchor-year values — and hence the headline wedge — are
+unchanged by construction. Keep 1988-window legacy behavior untouched. New ADR
+(number = highest on disk + 1); register sources in `docs/DATA_SOURCES.md`; new
+Tier-B shape rows in `docs/ANCHOR_AUDIT.md`; U2 robustness comparison (spline vs
+linear vs observed shape) as a diagnostic script. Probe the Tier-C `hs[g,2000]` level
+anchor against the prototype's 2000 levels + the CBO-2000 hand-derivation; upgrade
+only with citation.
+
+**Read first:** CLAUDE.md; `docs/HS_COVERAGE.md` (esp. §3 caveats, §5 recipe);
+`docs/decisions/0018-cbo-annual-payer-shape.md` (the shape/level pattern);
+`src/shares_and_payer.py` (`build_hs`, `hs_anchors_*`); `session_h_triage.md` U2.
+
+**Out of scope:** commercial leg (S5), payer mix, 1988 anchors, charts/narrative (S6).
+
+**Resume prompt:**
+```
+Read CLAUDE.md and NEXT_SESSIONS.md, then docs/HS_COVERAGE.md fully (esp. §5 recipe).
+Execute Session 4-B only: upgrade hs[g,t] from the 3-anchor cubic spline to the
+BLS-BEA distributional-PCE annual SHAPE (2000-2019), level-anchored at the existing
+income-ranked 2000/2019 anchors so anchor-year values and the headline wedge are
+byte-for-byte unchanged. The user must first manually download the distributional PCE
+xlsx from https://www.bls.gov/cex/pce-ce-distributions.htm into data/raw/ (BLS blocks
+bots) -- if absent, stop and ask. Health concept = services + pharma categories,
+verified against NIPA 2.4.5. Map expenditure deciles to Q1/Q2/Q3/B50; never relabel
+expenditure quantiles as income quantiles -- state the ranking-basis caveat wherever
+used. New ADR (highest on disk + 1), DATA_SOURCES + ANCHOR_AUDIT registration (Tier-B
+shape rows), U2 spline-vs-linear-vs-observed robustness diagnostic. Keep the 1988
+legacy window untouched. pytest is un-runnable (NumPy ABI break) -- verify scipy-free
+via an endpoint script and say so. Never git add -A; add files by name. One PR.
 ```
 
 ---
@@ -509,5 +572,8 @@ ANCHOR_AUDIT.md. One PR.
   Medicare/Medicaid sub-shares per group, swept δ_Medicaid 0.25→0.8. **Finding: Q1 does
   NOT reopen as hardest — a larger Medicaid discount shrinks Q1's wedge and strengthens
   the Q3 middle-squeeze.** Default stays parity (δ_Medicaid = 0.25), headline unchanged.
-- **ADR-00xx** — hs[g,t] upgrade (Session 4, only if a source is found).
+- **ADR-00xx** — hs[g,t] upgrade (Session 4 verdict 2026-06-12: PASS-conditional —
+  BLS–BEA distributional PCE found as Tier-B SHAPE source, 2000–2023; see
+  `docs/HS_COVERAGE.md`. ADR to be written in the Session 4-B build, number assigned
+  then).
 - **ADR-0015 §2 revision** + new commercial-leg ADR (Session 5, after the bake-off).
